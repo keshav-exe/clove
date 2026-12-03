@@ -9,10 +9,10 @@ struct OnboardingStage: View {
         ZStack {
             Palette.surfaceMuted
 
-            if step == .placement {
+            if step == .placement || step == .shotput {
                 // Live, not a still: the motion is the point.
-                NotchDemo(scene: model.settings.accessMode == .notch ? .peek : .menuBar)
-                    .id(model.settings.accessMode)
+                NotchDemo(scene: step == .shotput ? .shotput : model.settings.accessMode == .notch ? .peek : .menuBar)
+                    .id(step == .shotput ? "shotput" : model.settings.accessMode.rawValue)
                     .padding(32)
                     .arrives()
             } else {
@@ -51,7 +51,7 @@ struct OnboardingStage: View {
             } front: {
                 MockSkillCard(reference: "/swiftui-pro", summary: "Typed into your prompt when you press Return.", badges: [("Insert", Palette.accent)])
             }
-        case .placement:
+        case .placement, .shotput:
             EmptyView()
         case .shortcut:
             MockStack {

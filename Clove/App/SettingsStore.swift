@@ -106,6 +106,12 @@ final class SettingsStore {
         didSet { defaults.set(notchAgentMoments, forKey: Keys.notchAgentMoments) }
     }
 
+    /// Shotput, when it's installed, has a tab of its own in the island and
+    /// leaves the notch to Clove.
+    var shotputTab: Bool {
+        didSet { defaults.set(shotputTab, forKey: Keys.shotputTab) }
+    }
+
     /// Agents at work show beside the notch, or in the floating island.
     var notchShowsAgents: Bool {
         didSet { defaults.set(notchShowsAgents, forKey: Keys.notchShowsAgents) }
@@ -243,6 +249,7 @@ final class SettingsStore {
         notchAgentMoments = defaults.flag(Keys.notchAgentMoments, default: true)
         notchAgentStartMoments = defaults.flag(Keys.notchAgentStartMoments, default: true)
         notchShowsAgents = defaults.flag(Keys.notchShowsAgents, default: true)
+        shotputTab = defaults.flag(Keys.shotputTab, default: true)
         agentMark = defaults.string(forKey: Keys.agentMark).flatMap(AgentMark.init(rawValue:)) ?? .dot
         islandPlacement = defaults.string(forKey: Keys.islandPlacement).flatMap(NotchGeometry.Placement.init(rawValue:)) ?? .builtIn
         notchServerMoments = defaults.flag(Keys.notchServerMoments, default: true)
@@ -348,6 +355,7 @@ final class SettingsStore {
         static let notchAgentMoments = "notchAgentMoments"
         static let notchAgentStartMoments = "notchAgentStartMoments"
         static let notchShowsAgents = "notchShowsAgents"
+        static let shotputTab = "shotputTab"
         static let agentMark = "agentMark"
         static let islandPlacement = "islandPlacement"
         static let notchServerMoments = "notchServerMoments"

@@ -54,8 +54,8 @@ final class PanelKeyRouter {
         // ⌘1 to ⌘9 pick a block, from any block.
         let settings = model.settings
         if command, !shift, !option, !control,
-           let digit = event.charactersIgnoringModifiers.flatMap(Int.init), (1...settings.panelBlocks.count).contains(digit) {
-            settings.panelBlock = settings.panelBlocks[digit - 1]
+           let digit = event.charactersIgnoringModifiers.flatMap(Int.init), (1...settings.stripTabs.count).contains(digit) {
+            settings.panelBlock = settings.stripTabs[digit - 1]
             return true
         }
         // The other blocks are pointer-first: only Esc, which closes the panel.

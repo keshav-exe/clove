@@ -27,6 +27,10 @@ struct NotchMoment: Identifiable, Equatable {
     var duration: Duration = .seconds(5)
     /// An agent's task starting or ending: shown as its card, glowing in its app's colours.
     var session: AgentSession? = nil
+    /// A picture in place of the symbol: a pin's thumbnail.
+    var image: NSImage? = nil
+    /// The tab a click on it opens.
+    var tab: PanelBlock = .now
 }
 
 /// The island's state: how open it is and what it's showing.
@@ -50,6 +54,8 @@ final class NotchModel {
     /// Open and holding the keyboard. Unfocused, it closes when the pointer
     /// leaves; focused, it waits for Esc, the shortcut, or a click elsewhere.
     var isFocused = false
+    /// A drag on its way to Shotput's tab, while there is one.
+    var shotputDrop: ShotputDrop?
     var geometry: NotchGeometry?
     private(set) var moment: NotchMoment?
     /// Content heights of the tabs that size to fit, as last measured. Kept

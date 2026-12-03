@@ -12,7 +12,6 @@ struct SkillFileInfo: View {
 
             LabeledContent("Modified") {
                 Text(skill.modifiedAt, format: .dateTime.day().month().year().hour().minute())
-                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
 

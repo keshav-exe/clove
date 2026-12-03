@@ -182,12 +182,12 @@ struct WorktreeLaneRow: View {
                         .truncationMode(.middle)
                     if worktree.isDetached {
                         Text("detached")
-                            .monoLabel()
+                            .metaLabel()
                             .foregroundStyle(Palette.inkSecondary)
                     }
                 }
                 Text(subtitle)
-                    .monoLabel()
+                    .metaLabel()
                     .foregroundStyle(Palette.inkSecondary)
                     .lineLimit(1)
             }
@@ -195,7 +195,7 @@ struct WorktreeLaneRow: View {
 
             if !worktree.isMain, worktree.bytes > 0 {
                 Text(worktree.bytes.formatted(.byteCount(style: .file)))
-                    .monoLabel()
+                    .metaLabel()
                     .foregroundStyle(Palette.inkSecondary)
             }
             if !worktree.isMain {

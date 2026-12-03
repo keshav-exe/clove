@@ -11,7 +11,6 @@ struct MarketplaceStat<Value: View>: View {
                 .foregroundStyle(.secondary)
             value
                 .font(.body.weight(.medium))
-                .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }

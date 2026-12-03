@@ -206,14 +206,12 @@ struct StorageCard: View {
                             Text("Freed \(StorageFormat.gb(freed.bytes)).")
                                 .fontWeight(.medium)
                             Text("\(StorageFormat.gb(store.available)) available")
-                                .monospacedDigit()
                                 .foregroundStyle(Color.primary.opacity(0.5))
                         }
                     }
                     .id("freed")
                 } else {
                     Text("\(StorageFormat.gb(store.available)) available")
-                        .monospacedDigit()
                         .foregroundStyle(Color.primary.opacity(0.5))
                         .id("free")
                 }
@@ -335,8 +333,9 @@ struct StorageCard: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
+            // Counts along with the bar, so its digits hold their width.
             Text(readout.sizes[kind.rawValue].isEmpty ? StorageFormat.gb(store.bytes(of: kind)) : readout.sizes[kind.rawValue])
-                .monoLabel(isCompact ? 11 : 12)
+                .font(.system(size: isCompact ? 11 : 12).monospacedDigit())
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(Color.primary.opacity(isCompact ? 0.7 : 0.5))

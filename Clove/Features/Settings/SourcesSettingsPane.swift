@@ -18,7 +18,7 @@ struct SourcesSettingsPane: View {
                             ProgressView().controlSize(.small)
                         } else {
                             Text(model.catalog.count.formatted())
-                                .font(.title3.weight(.semibold).monospacedDigit())
+                                .font(.title3.weight(.semibold))
                         }
                         Button("Rescan", action: refresh)
                             .disabled(model.isScanning)

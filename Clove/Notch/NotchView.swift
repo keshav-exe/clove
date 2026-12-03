@@ -452,11 +452,25 @@ private struct MomentView: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: notch.notchSize.height)
             HStack(spacing: 12) {
-                Image(systemName: moment.symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 32, height: 32)
-                    .background(tint.opacity(0.16), in: .circle)
+                if let image = moment.image {
+                    // A pin's thumbnail: what was pinned, not a symbol for it.
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 44, height: 32)
+                        .clipShape(.rect(cornerRadius: 7, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                        }
+                } else {
+                    Image(systemName: moment.symbol)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: 32, height: 32)
+                        .background(tint.opacity(0.16), in: .circle)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(moment.title)
                         .font(.system(size: 13, weight: .semibold))
@@ -485,7 +499,7 @@ private struct MomentView: View {
         .onHover { notch.isHoveringMoment = $0 }
         .onTapGesture {
             notch.clearMoments()
-            actions.open(.now)
+            actions.open(moment.tab)
         }
         .accessibilityElement(children: .combine)
     }

@@ -22,7 +22,6 @@ struct ResourceDetailGrid: View {
                     Text("Context")
                         .foregroundStyle(.secondary)
                     Text(contextLine(tokens))
-                        .monospacedDigit()
                 }
             }
             if let usage {

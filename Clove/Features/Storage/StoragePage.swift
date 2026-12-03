@@ -169,7 +169,7 @@ private struct StorageRow: View {
                 StorageGlyph(symbol: item.kind.symbol, size: 14)
                     .foregroundStyle(item.kind.paperTint)
                 Text(StorageFormat.gb(item.bytes))
-                    .monoLabel(12)
+                    .metaLabel(12)
                     .foregroundStyle(Palette.ink)
                     .frame(minWidth: 64, alignment: .trailing)
             }
@@ -220,7 +220,7 @@ private struct HistoryRow: View {
             }
             Spacer(minLength: Metrics.spacingS)
             Text(StorageFormat.gb(record.bytes))
-                .monoLabel(12)
+                .metaLabel(12)
                 .foregroundStyle(Palette.inkSecondary)
             Button("Put Back") {
                 Task { await model.storage.putBack(record) }

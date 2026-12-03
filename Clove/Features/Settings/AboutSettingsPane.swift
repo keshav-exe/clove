@@ -11,7 +11,7 @@ struct AboutSettingsPane: View {
         SettingsPage {
             Section {
                 HStack(spacing: 14) {
-                    Image(nsImage: NSApp.applicationIconImage)
+                    Image(nsImage: AppIcon.shared.image)
                         .resizable()
                         .frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 3) {
@@ -31,7 +31,7 @@ struct AboutSettingsPane: View {
                 .padding(.vertical, 6)
             }
 
-            Section("Updates") {
+            Section {
                 SettingsToggle(
                     title: "Install updates automatically",
                     subtitle: "Downloads in the background and installs when you quit. Every update is signed.",
@@ -40,6 +40,15 @@ struct AboutSettingsPane: View {
                 )
                 SettingsRow(title: "What's new", subtitle: "What changed in this version", symbol: "sparkles", tint: Palette.Vivid.violet) {
                     Button("Show") { whatsNewRelease = WhatsNewCatalog.latest }
+                }
+            } header: {
+                // The banner rides in this header, not a row of its own, so it
+                // brings its own surface with no grouped box around it.
+                VStack(alignment: .leading, spacing: 22) {
+                    SiblingBanner.shotput
+                        .textCase(nil)
+                        .padding(.horizontal, -10)
+                    Text("Updates")
                 }
             }
 
@@ -57,10 +66,10 @@ struct AboutSettingsPane: View {
 
             Section("On This Mac") {
                 LabeledContent("Skills indexed") {
-                    Text(model.catalog.count.formatted()).monospacedDigit()
+                    Text(model.catalog.count.formatted())
                 }
                 LabeledContent("Groups") {
-                    Text(model.allGroups.count.formatted()).monospacedDigit()
+                    Text(model.allGroups.count.formatted())
                 }
             }
         }

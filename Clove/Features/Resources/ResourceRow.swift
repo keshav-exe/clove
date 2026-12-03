@@ -29,7 +29,6 @@ struct ResourceRow: View {
             HStack(spacing: Metrics.spacingS) {
                 AgentBadge(agent: resource.agent)
                 Text(meta)
-                    .monospacedDigit()
                     .lineLimit(1)
             }
             .font(.caption)

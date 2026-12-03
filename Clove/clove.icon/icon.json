@@ -1,16 +1,6 @@
 {
   "fill" : {
-    "automatic-gradient" : "display-p3:0.90000,0.94500,1.00000,1.00000",
-    "orientation" : {
-      "start" : {
-        "x" : 0.5,
-        "y" : 0
-      },
-      "stop" : {
-        "x" : 0.5,
-        "y" : 0.7
-      }
-    }
+    "automatic-gradient" : "display-p3:0.5,0.5,0.5,1.0"
   },
   "groups" : [
     {
@@ -19,8 +9,8 @@
         {
           "glass" : true,
           "hidden" : false,
-          "image-name" : "crown.svg",
-          "name" : "Crown"
+          "image-name" : "glyph.png",
+          "name" : "glyph"
         }
       ],
       "shadow" : {
@@ -36,16 +26,30 @@
       "hidden" : false,
       "layers" : [
         {
-          "glass" : true,
+          "glass" : false,
           "hidden" : false,
-          "image-name" : "sepals.svg",
-          "name" : "Sepals"
+          "image-name-specializations" : [
+            {
+              "value" : "bg.png"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "bg-dark.png"
+            },
+            {
+              "appearance" : "tinted",
+              "value" : "clear.png"
+            }
+          ],
+          "name" : "bg"
         }
       ],
+      "lighting" : "individual",
       "shadow" : {
-        "kind" : "layer-color",
+        "kind" : "none",
         "opacity" : 0.5
       },
+      "specular" : false,
       "translucency" : {
         "enabled" : false,
         "value" : 0

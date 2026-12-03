@@ -82,7 +82,7 @@ private struct PreviewMenuBar: View {
             Image(systemName: "magnifyingglass")
             Image(systemName: "switch.2")
             Text("Tue 9:41")
-                .font(.system(size: 13, weight: .medium).monospacedDigit())
+                .font(.system(size: 13, weight: .medium))
                 .fixedSize()
         }
         .font(.system(size: 14, weight: .medium))
@@ -354,7 +354,7 @@ private struct PreviewNowSection: View {
                     Spacer(minLength: 6)
                     Text("Week \(week)%").foregroundStyle(.secondary)
                 }
-                .font(.system(size: 10.5).monospacedDigit())
+                .font(.system(size: 10.5))
             }
         }
     }

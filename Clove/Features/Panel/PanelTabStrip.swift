@@ -14,22 +14,20 @@ struct PanelTabStrip: View {
 
         HStack(spacing: 0) {
             TabTitle(block: tab) {
-                openInClove(model, tab.destination, closePanel: closePanel)
+                if let destination = tab.destination {
+                    openInClove(model, destination, closePanel: closePanel)
+                } else {
+                    closePanel()
+                    ShotputBridge.shared.openSettings()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Color.clear
                 .frame(width: gap)
 
-            HStack(spacing: 2) {
-                ForEach(Array(model.settings.panelBlocks.enumerated()), id: \.element) { index, block in
-                    TabButton(block: block, isPicked: block == tab) {
-                        model.settings.panelBlock = block
-                    }
-                    .help("\(block.title) (⌘\(index + 1))")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            TabScroller(tab: tab)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 10)
         .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0), value: tab)
@@ -60,11 +58,11 @@ private struct TabTitle: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.12), value: isHovered)
-        .help("Open \(block.title) in Clove")
+        .help(block.destination == nil ? "\(block.title) Settings" : "Open \(block.title) in Clove")
     }
 }
 
-private struct TabButton: View {
+struct TabButton: View {
     let block: PanelBlock
     let isPicked: Bool
     let action: () -> Void
@@ -76,7 +74,31 @@ private struct TabButton: View {
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(isPicked ? AnyShapeStyle(.primary) : AnyShapeStyle(isHovered ? .secondary : .tertiary))
                 .frame(width: 28, height: 24)
-                .background(Color.primary.opacity(isPicked ? 0.14 : (isHovered ? 0.07 : 0)), in: .capsule)
+                .background(Color.primary.opacity(isHovered && !isPicked ? 0.07 : 0), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: isHovered)
+        .accessibilityLabel(block.title)
+        .accessibilityAddTraits(isPicked ? [.isSelected] : [])
+    }
+}
+
+/// An extension's tab: the app's own icon, quiet until it's picked.
+struct ExtensionTabButton: View {
+    let block: PanelBlock
+    let isPicked: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            ShotputAppIcon(size: 16)
+                .saturation(isPicked || isHovered ? 1 : 0)
+                .opacity(isPicked ? 1 : (isHovered ? 0.85 : 0.55))
+                .frame(width: 28, height: 24)
+                .background(Color.primary.opacity(isHovered && !isPicked ? 0.07 : 0), in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)

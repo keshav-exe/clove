@@ -423,6 +423,68 @@ struct ShortcutStep: View {
     }
 }
 
+// MARK: - Shotput
+
+/// Clove's sibling app, introduced once: what moving in means, and the
+/// switch for it, or where to get it.
+struct ShotputStep: View {
+    @Environment(AppModel.self) private var model
+    private let bridge = ShotputBridge.shared
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        let place = settings.accessMode == .notch ? "the notch" : "Clove's panel"
+
+        VStack(alignment: .leading, spacing: 0) {
+            StepHeader(
+                title: "Shotput, built in",
+                message: "Shotput is our screenshot app. With both installed, it moves into \(place) as a tab: capture from there, see what you've pinned, and drag files onto the notch to keep them close."
+            )
+
+            HStack(spacing: 14) {
+                ShotputAppIcon(size: 40)
+                    .frame(width: 40, height: 40)
+                    .background {
+                        ShotputAppIcon(size: 40)
+                            .blur(radius: 10)
+                            .opacity(0.6)
+                    }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(bridge.isInstalled ? "Shotput tab" : "Get Shotput")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Text(bridge.isInstalled
+                        ? "Installed. Its tab sits after Clove's own."
+                        : "Install it any time and its tab turns up on its own.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                if bridge.isInstalled {
+                    Toggle("Shotput tab", isOn: $settings.shotputTab)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                } else {
+                    Button("Get Shotput") { NSWorkspace.shared.open(ShotputBridge.website) }
+                }
+            }
+            .padding(14)
+            .onboardingCard()
+
+            Text("You can change this any time in Settings, General.")
+                .font(.callout)
+                .foregroundStyle(Palette.inkTertiary)
+                .padding(.top, 12)
+        }
+        .onAppear { bridge.refreshInstall() }
+        // Installed from the website while this page is open.
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)) { _ in
+            bridge.refreshInstall()
+        }
+    }
+}
+
 // MARK: - Ready
 
 struct ReadyStep: View {

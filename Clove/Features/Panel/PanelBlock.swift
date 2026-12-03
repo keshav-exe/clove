@@ -7,8 +7,14 @@ enum PanelBlock: String, CaseIterable, Identifiable, Sendable {
     case skills
     case storage
     case trending
+    /// Shotput's pins and captures. Not one of the tabs you pick from: it's
+    /// an extension, there while Shotput is installed (see `ShotputBridge`).
+    case shotput
 
     var id: String { rawValue }
+
+    /// The tabs you choose from in Settings. Shotput isn't one of them.
+    static let allCases: [PanelBlock] = [.now, .skills, .storage, .trending]
 
     /// Skill cleanup lives with the skills in Clove's window: it's a once-a-month
     /// tidy, not something to reach for from the notch.
@@ -17,7 +23,7 @@ enum PanelBlock: String, CaseIterable, Identifiable, Sendable {
     /// so there's never empty island below them or content cut off.
     var fitsContent: Bool {
         switch self {
-        case .now, .storage: true
+        case .now, .storage, .shotput: true
         case .skills, .trending: false
         }
     }
@@ -31,6 +37,7 @@ enum PanelBlock: String, CaseIterable, Identifiable, Sendable {
         case .skills: "Skills"
         case .storage: "Storage"
         case .trending: "Trending"
+        case .shotput: "Shotput"
         }
     }
 
@@ -40,6 +47,7 @@ enum PanelBlock: String, CaseIterable, Identifiable, Sendable {
         case .skills: "Search, copy, and insert skills"
         case .storage: "How full your disk is and what you can clear"
         case .trending: "Popular skills on skills.sh this week"
+        case .shotput: "Your pins, and a capture a click away"
         }
     }
 
@@ -49,6 +57,7 @@ enum PanelBlock: String, CaseIterable, Identifiable, Sendable {
         case .skills: "square.stack.3d.up.fill"
         case .storage: "internaldrive.fill"
         case .trending: "chart.line.uptrend.xyaxis"
+        case .shotput: "camera.viewfinder"
         }
     }
 
@@ -59,24 +68,36 @@ enum PanelBlock: String, CaseIterable, Identifiable, Sendable {
         case .skills: Palette.Vivid.blue
         case .storage: Palette.Vivid.orange
         case .trending: Palette.Vivid.pink
+        case .shotput: Palette.Vivid.cyan
         }
     }
 
-    /// Where "Open in Clove" goes.
-    var destination: SidebarItem {
+    /// Where "Open in Clove" goes. Shotput's tab opens Shotput instead.
+    var destination: SidebarItem? {
         switch self {
         case .now: .running
         case .skills: .library(.all)
         case .storage: .storage
         case .trending: .discover
+        case .shotput: nil
         }
     }
 }
 
 extension SettingsStore {
-    /// The tab showing, always one from your set.
+    /// Shotput is installed and its tab is on.
+    var showsShotputTab: Bool {
+        shotputTab && ShotputBridge.shared.isInstalled
+    }
+
+    /// Every tab in the strip: yours, then Shotput's.
+    var stripTabs: [PanelBlock] {
+        showsShotputTab ? panelBlocks + [.shotput] : panelBlocks
+    }
+
+    /// The tab showing, always one in the strip.
     var currentTab: PanelBlock {
-        panelBlocks.contains(panelBlock) ? panelBlock : (panelBlocks.first ?? .skills)
+        stripTabs.contains(panelBlock) ? panelBlock : (panelBlocks.first ?? .skills)
     }
 
     /// Adds or removes a block. One always stays, or the panel would be empty.

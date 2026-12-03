@@ -20,7 +20,7 @@ struct HomeRow: View {
                     .truncationMode(.tail)
                 Spacer(minLength: Metrics.spacingS)
                 Text(value)
-                    .monoLabel(12)
+                    .metaLabel(12)
                     .foregroundStyle(isWarning ? AnyShapeStyle(Palette.Vivid.orange) : AnyShapeStyle(Palette.inkSecondary))
                     .lineLimit(1)
             }

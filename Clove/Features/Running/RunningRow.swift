@@ -19,14 +19,13 @@ struct RunningRow: View {
                         .truncationMode(.middle)
                     if !process.ports.isEmpty {
                         Text(process.ports.map { ":\($0)" }.joined(separator: " "))
-                            .font(.caption.monospaced())
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .monospacedDigit()
                     .lineLimit(1)
             }
         }

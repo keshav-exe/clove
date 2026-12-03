@@ -21,7 +21,6 @@ struct DiscoverRowMetric: View {
                 .accessibilityLabel("\(skill.installs) installs")
             }
         }
-        .monospacedDigit()
         .lineLimit(1)
         .fixedSize()
     }

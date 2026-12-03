@@ -94,7 +94,7 @@ struct CleanupCallout: View {
     private func stat(_ title: String, _ value: Int) -> some View {
         VStack(alignment: .trailing, spacing: 1) {
             Text(value, format: .number)
-                .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.ink)
             Text(title)
                 .prose(11)

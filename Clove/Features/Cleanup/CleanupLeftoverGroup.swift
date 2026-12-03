@@ -28,7 +28,6 @@ struct CleanupLeftoverGroup: View {
                             }
                             Spacer(minLength: Metrics.spacingM)
                             Text(CleanupLeftoversCard.bytes(item.bytes))
-                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                     }

@@ -370,7 +370,7 @@ private struct ChangeLine: View {
                 Text("−\(change.removed)").foregroundStyle(Palette.Vivid.red)
             }
         }
-        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+        .font(.system(size: 11, weight: .semibold).monospacedDigit())
         .contentTransition(.numericText())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(change.name), \(change.added) lines added, \(change.removed) removed")
@@ -519,7 +519,7 @@ private struct AppPortRow: View {
         HStack(spacing: 8) {
             OwnerIcon(owner: group.owner)
             Text(ports.prefix(3).map { ":\($0)" }.joined(separator: " ") + (ports.count > 3 ? " +\(ports.count - 3)" : ""))
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
                 .fixedSize()
             Text(([group.owner.name] + group.programs.prefix(1)).joined(separator: " · "))
@@ -651,7 +651,7 @@ private struct ServerRow: View {
                 .fill(stopping ? Palette.Vivid.yellow : Palette.mint)
                 .frame(width: 6, height: 6)
             Text(server.ports.first.map { ":\($0)" } ?? server.name)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 12, weight: .semibold))
             Text([server.name, server.folder?.lastPathComponent].compactMap(\.self).joined(separator: " · "))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)

@@ -11,6 +11,7 @@ struct PanelBlockContent: View {
         case .skills: SkillsPanel()
         case .storage: StorageBlock()
         case .trending: TrendingBlock()
+        case .shotput: ShotputTab()
         }
     }
 }

@@ -21,7 +21,6 @@ struct CleanupSavingsList: View {
                     }
                     Spacer(minLength: Metrics.spacingM)
                     Text("\(candidate.tokens, format: .number) tokens")
-                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)

@@ -16,6 +16,8 @@ struct NotchDemo: View {
         case done
         /// Menu bar mode: the icon and its panel.
         case menuBar
+        /// Shotput's tab: captures a click away, and a file landing as a pin.
+        case shotput
     }
 
     let scene: Scene
@@ -97,12 +99,13 @@ struct NotchDemo: View {
         case .done: return CGSize(width: 260, height: notch.height + 40)
         case .peek: return CGSize(width: 300, height: notch.height + 84)
         case .search: return CGSize(width: 300, height: notch.height + 96)
+        case .shotput: return CGSize(width: 300, height: notch.height + 98)
         case .menuBar: return .zero
         }
     }
 
     private var isPanel: Bool {
-        isShowing && (scene == .peek || scene == .search || scene == .done)
+        isShowing && scene != .working && scene != .menuBar
     }
 
     private var island: some View {
@@ -206,13 +209,40 @@ struct NotchDemo: View {
                 .padding(.horizontal, 6)
             }
             .foregroundStyle(.white)
+        case .shotput:
+            VStack(alignment: .leading, spacing: 0) {
+                strip(title: "Shotput", picked: 4, count: 5)
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 4) {
+                        ForEach(["Area", "Window", "Text"], id: \.self) { title in
+                            Text(title)
+                                .font(.system(size: 8, weight: .semibold))
+                                .padding(.horizontal, 7)
+                                .frame(height: 15)
+                                .background(.white.opacity(0.12), in: .capsule)
+                        }
+                        Spacer()
+                        Text("4 pinned").font(.system(size: 8)).foregroundStyle(.tertiary)
+                    }
+                    HStack(spacing: 5) {
+                        DemoPin(colors: [Color(hex: 0xFF7A1A), Color(hex: 0xD6246E)], isNew: true)
+                        DemoPin(colors: [Color(hex: 0x0EA5A4), Color(hex: 0x1E5BB8)], isNew: false)
+                        DemoPin(colors: [Color(hex: 0xC026D3), Color(hex: 0x6D28D9)], isNew: false)
+                        DemoPin(colors: [Color(hex: 0xFFD23F), Color(hex: 0xFF8C42)], isNew: false)
+                    }
+                }
+                .padding(.horizontal, 8)
+            }
+            .foregroundStyle(.white)
         case .menuBar:
             EmptyView()
         }
     }
 
     /// The island's tab strip: a title to the left of the notch, tab dots to its right.
-    private func strip(title: String) -> some View {
+    private func strip(title: String, picked: Int? = nil, count: Int = 4) -> some View {
+        let picked = picked ?? (title == "Now" ? 0 : 1)
+        return
         HStack(spacing: 0) {
             Text(title)
                 .font(.system(size: 9, weight: .semibold))
@@ -220,9 +250,9 @@ struct NotchDemo: View {
                 .padding(.leading, 6)
             Spacer(minLength: notch.width)
             HStack(spacing: 4) {
-                ForEach(0..<4) { index in
+                ForEach(0..<count, id: \.self) { index in
                     Circle()
-                        .fill(.white.opacity(index == (title == "Now" ? 0 : 1) ? 0.85 : 0.3))
+                        .fill(.white.opacity(index == picked ? 0.85 : 0.3))
                         .frame(width: 4, height: 4)
                 }
             }
@@ -294,6 +324,43 @@ private struct DemoIcon: View {
                 .font(.system(size: size * 0.7))
                 .frame(width: size, height: size)
         }
+    }
+}
+
+/// A pinned capture, in colour. The new one drops in from the notch a beat
+/// after the island opens, the way a dragged file lands.
+private struct DemoPin: View {
+    let colors: [Color]
+    let isNew: Bool
+    @State private var landed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Capsule().fill(.white.opacity(0.7)).frame(width: 22, height: 3)
+                    Capsule().fill(.white.opacity(0.4)).frame(width: 14, height: 3)
+                }
+                .padding(5)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
+            }
+            .aspectRatio(1.5, contentMode: .fit)
+            .scaleEffect(landed ? 1 : 0.5)
+            .offset(y: landed ? 0 : -34)
+            .opacity(landed ? 1 : 0)
+            .shadow(color: colors[0].opacity(landed && isNew ? 0.6 : 0), radius: 8)
+            .onAppear {
+                guard isNew, !reduceMotion else {
+                    landed = true
+                    return
+                }
+                withAnimation(.spring(duration: 0.5, bounce: 0.35).delay(0.55)) { landed = true }
+            }
     }
 }
 

@@ -73,7 +73,7 @@ struct TileHeader<Trailing: View>: View {
                 .foregroundStyle(Palette.ink)
             if let note {
                 Text(note)
-                    .monoLabel()
+                    .metaLabel()
                     .foregroundStyle(Palette.inkSecondary)
             }
             Spacer(minLength: Metrics.spacingS)

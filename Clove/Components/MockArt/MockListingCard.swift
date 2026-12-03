@@ -19,7 +19,7 @@ struct MockListingCard: View {
                 }
                 HStack {
                     Label(installs, systemImage: "arrow.down.circle")
-                        .font(.caption2.monospacedDigit())
+                        .font(.caption2)
                         .foregroundStyle(Palette.inkSecondary)
                     Spacer(minLength: 4)
                     Text("Install")

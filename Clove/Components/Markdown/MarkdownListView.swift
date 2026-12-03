@@ -8,7 +8,6 @@ struct MarkdownListView: View {
             ForEach(items.enumerated(), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.spacingS) {
                     Text(item.marker)
-                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .frame(minWidth: 14, alignment: .trailing)
                     Text(item.text)

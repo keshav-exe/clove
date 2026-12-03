@@ -12,7 +12,6 @@ struct DiscoverRow: View {
             if let rank {
                 Text(rank, format: .number)
                     .font(.caption)
-                    .monospacedDigit()
                     .foregroundStyle(.tertiary)
                     .frame(minWidth: 18, alignment: .trailing)
             }

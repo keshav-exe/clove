@@ -13,7 +13,6 @@ struct CleanupDoneView: View {
 
             Text(result.tokens, format: .number)
                 .font(.system(size: 64, weight: .semibold, design: .rounded))
-                .monospacedDigit()
 
             Text("tokens back in every agent session. \(result.count) skills are in the Trash.")
                 .font(.title3)

@@ -103,7 +103,6 @@ struct CleanupWorktreesCard: View {
                 Spacer(minLength: Metrics.spacingM)
                 if worktree.bytes > 0 {
                     Text(worktree.bytes.formatted(.byteCount(style: .file)))
-                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }

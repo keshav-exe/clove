@@ -34,7 +34,7 @@ struct SecretsList: View {
                                 Spacer(minLength: Metrics.spacingS)
                                 if let updated = item.updatedAt {
                                     Text("Updated \(updated, format: .relative(presentation: .named))")
-                                        .monoLabel(11)
+                                        .metaLabel(11)
                                         .foregroundStyle(Palette.inkSecondary)
                                 }
                             }

@@ -26,7 +26,6 @@ struct CleanupRow: View {
                         LastUsedText(date: candidate.lastUsed)
                         Text("·")
                         Text("\(candidate.tokens, format: .number) tokens")
-                            .monospacedDigit()
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -27,7 +27,6 @@ struct PanelShortcutHints: View {
                 Text("\(model.selectedSkills.count) selected")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .monospacedDigit()
                     .fixedSize()
             }
         }

@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var island: NotchModel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppIcon.shared.start()
         let island = NotchModel(agents: AgentActivityStore(), settings: model.settings)
         self.island = island
         let notch = NotchController(model: model, notch: island, menu: menu)
@@ -203,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .notch:
             notch?.open(block)
         case .menuBar:
-            if let block, model.settings.panelBlocks.contains(block) { model.settings.panelBlock = block }
+            if let block, model.settings.stripTabs.contains(block) { model.settings.panelBlock = block }
             panel?.show(relativeTo: statusItem?.button)
         }
     }

@@ -126,45 +126,38 @@ private struct AgentLimitsRow: View {
                             .help(week.resetsAt.map { "\(week.title) · " + LimitStyle.resetText($0) } ?? week.title)
                     }
                 }
-                .font(.system(size: 10.5).monospacedDigit())
+                .font(.system(size: 10.5))
                 .lineLimit(1)
             }
         }
     }
 }
 
-/// A window's bar, with a faint tick for how much of the window has gone by.
-/// Fill past the tick means you're using it faster than it lasts.
+/// A window's bar: how much of it is used. Hovering says whether that's
+/// ahead of the time gone by.
 private struct PaceBar: View {
     let window: UsageWindow
 
     var body: some View {
         let used = window.usedPercent / 100
-        let elapsed = window.elapsed()
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
-                    .frame(height: 5)
+        Capsule()
+            .fill(Color.primary.opacity(0.1))
+            .overlay(alignment: .leading) {
                 if used > 0.005 {
-                    Capsule().fill(LimitStyle.tint(window.usedPercent))
-                        .frame(width: max(5, width * used), height: 5)
-                }
-                if let elapsed, elapsed > 0.02, elapsed < 0.98 {
-                    RoundedRectangle(cornerRadius: 0.75)
-                        .fill(Color.primary.opacity(0.55))
-                        .frame(width: 1.5, height: 11)
-                        .offset(x: width * elapsed - 0.75)
+                    GeometryReader { proxy in
+                        Capsule()
+                            .fill(LimitStyle.tint(window.usedPercent))
+                            .frame(width: max(5, proxy.size.width * min(used, 1)))
+                    }
                 }
             }
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: 11)
-        .animation(.smooth(duration: 0.5), value: window.usedPercent)
-        .help(Self.pace(used: used, elapsed: elapsed))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(window.title) limit, \(Int(window.usedPercent.rounded())) percent used")
-        .accessibilityValue(Self.pace(used: used, elapsed: elapsed))
+            .frame(height: 5)
+            .padding(.vertical, 3)
+            .animation(.smooth(duration: 0.5), value: window.usedPercent)
+            .help(Self.pace(used: used, elapsed: window.elapsed()))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(window.title) limit, \(Int(window.usedPercent.rounded())) percent used")
+            .accessibilityValue(Self.pace(used: used, elapsed: window.elapsed()))
     }
 
     static func pace(used: Double, elapsed: Double?) -> String {

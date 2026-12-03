@@ -4,7 +4,7 @@ import SwiftUI
 /// and choices on the left, a small scene on the right showing what the step
 /// is about. It fills the main window until setup is done.
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, license, permissions, placement, shortcut, ready
+    case welcome, license, permissions, placement, shortcut, shotput, ready
 
     /// A first run walks every step. A Mac that finished setup but has no
     /// license (a deactivated key, say) sees the license step alone.
@@ -50,6 +50,7 @@ struct OnboardingView: View {
                     case .permissions: PermissionsStep()
                     case .placement: PlacementStep()
                     case .shortcut: ShortcutStep()
+                    case .shotput: ShotputStep()
                     case .ready: ReadyStep()
                     }
                 }
@@ -254,7 +255,7 @@ struct NumberedRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(number)")
-                .font(.callout.weight(.semibold).monospacedDigit())
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(Palette.accent)
                 .frame(width: 22, height: 22)
                 .background(Palette.accent.opacity(0.12), in: .circle)

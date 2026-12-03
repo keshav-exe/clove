@@ -142,6 +142,30 @@ struct GeneralSettingsPane: View {
             }
 
             Section {
+                if ShotputBridge.shared.isInstalled {
+                    SettingsToggle(
+                        title: "Shotput",
+                        subtitle: "Your pins and captures in a tab after Clove's own",
+                        symbol: "camera.viewfinder", tint: Palette.Vivid.cyan,
+                        isOn: $settings.shotputTab
+                    )
+                } else {
+                    SettingsRow(title: "Shotput", subtitle: "Screenshots and pins, in a tab here once it's installed", symbol: "camera.viewfinder", tint: Palette.Vivid.cyan) {
+                        Button("Get Shotput") { NSWorkspace.shared.open(ShotputBridge.website) }
+                    }
+                }
+            } header: {
+                Text("Extensions")
+            } footer: {
+                Text("Apps of ours move into Clove's island when both are installed, so the notch is one island instead of two taking turns. Drag files onto the notch to pin them in Shotput.")
+                    .settingsFooter()
+            }
+
+            Section("App Icon") {
+                AppIconPicker()
+            }
+
+            Section {
                 SettingsToggle(title: "Launch at login", symbol: "power", tint: Palette.Vivid.green, isOn: $launch.isEnabled)
                 SettingsToggle(title: "Keep running when the window is closed", subtitle: "Clove stays in the \(isNotch ? "notch" : "menu bar")", symbol: "rectangle.on.rectangle", tint: Palette.Vivid.violet, isOn: $settings.keepRunningInMenuBar)
                 SettingsToggle(title: "Hide Dock icon", subtitle: "Only while the Clove window is closed", symbol: "dock.rectangle", tint: Color(white: 0.45), isOn: $settings.hideDockIcon)
@@ -167,8 +191,47 @@ struct GeneralSettingsPane: View {
             }
         }
         .task {
+            ShotputBridge.shared.refreshInstall()
             rivals = await Task.detached { NotchNeighbors.rivals() }.value
         }
+    }
+}
+
+/// Gradient or Flat, each shown as it would sit in the Dock.
+private struct AppIconPicker: View {
+    @State private var appIcon = AppIcon.shared
+
+    var body: some View {
+        HStack(spacing: 20) {
+            ForEach(AppIcon.Style.allCases) { style in
+                let selected = appIcon.style == style
+                Button {
+                    appIcon.style = style
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(nsImage: appIcon.preview(of: style))
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: 64, height: 64)
+                            // The art keeps macOS's margin, so the ring hugs the tile inside it.
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2.5)
+                                    .padding(2)
+                            }
+                        Text(style.title)
+                            .font(.callout)
+                            .foregroundStyle(selected ? .primary : .secondary)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(style.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            Spacer()
+        }
+        .padding(.vertical, 4)
     }
 }
 

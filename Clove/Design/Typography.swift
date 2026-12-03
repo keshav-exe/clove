@@ -13,9 +13,10 @@ extension View {
         font(.system(size: size, weight: weight))
     }
 
-    /// Counts, sizes, dates: the site's mono label, as tabular SF digits.
-    func monoLabel(_ size: CGFloat = 11) -> some View {
-        font(.system(size: size).monospacedDigit())
+    /// Counts, sizes and dates that sit still. Fixed-width digits are for
+    /// numbers that change in front of you; these don't.
+    func metaLabel(_ size: CGFloat = 11) -> some View {
+        font(.system(size: size))
     }
 
     /// Paths and identifiers, where a fixed width helps the eye: SF Mono.
