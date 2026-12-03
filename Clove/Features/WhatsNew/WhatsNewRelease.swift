@@ -409,6 +409,29 @@ enum WhatsNewCatalog {
                 ),
             ]
         ),
+        WhatsNewRelease(
+            version: "4.0",
+            title: "What's New in Clove 4.0",
+            subtitle: "Shotput in the notch, and a new icon.",
+            symbolName: "camera.viewfinder",
+            features: [
+                FeatureHighlight(
+                    symbolName: "camera.viewfinder",
+                    title: "Shotput, Built In",
+                    detail: "With Shotput installed, your pins and captures live in a tab of the notch. Turn it on in Settings › General › Extensions."
+                ),
+                FeatureHighlight(
+                    symbolName: "chevron.left.2",
+                    title: "Room for More Tabs",
+                    detail: "When the tabs don't all fit, the next one peeks in under a chevron. Swipe or click to move along."
+                ),
+                FeatureHighlight(
+                    symbolName: "app.badge",
+                    title: "A New Icon",
+                    detail: "A Gradient icon that follows your Mac's look, or a Flat one, in Settings › General › App Icon."
+                ),
+            ]
+        ),
     ]
 
     static var latest: WhatsNewRelease? {
