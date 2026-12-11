@@ -20,10 +20,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let island = NotchModel(agents: AgentActivityStore(), settings: model.settings)
         self.island = island
         let notch = NotchController(model: model, notch: island, menu: menu)
-        notch.onLocked = {
-            NSApp.activate()
-            LibraryWindowTracker.shared.showLibraryWindow()
-        }
         configureMenu(menu)
         self.notch = notch
 
@@ -282,12 +278,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func togglePanel() {
-        // Locked: the shortcut leads to activation instead of an empty panel.
-        guard model.license.isUnlocked else {
-            NSApp.activate()
-            LibraryWindowTracker.shared.showLibraryWindow()
-            return
-        }
         switch model.settings.accessMode {
         case .notch: notch?.toggle()
         case .menuBar: panel?.toggle(relativeTo: statusItem?.button)

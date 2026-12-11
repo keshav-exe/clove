@@ -14,7 +14,7 @@ curl -fsSL https://github.com/keshav-exe/clove/releases/latest/download/install.
 
 [**Download for Mac**](https://github.com/keshav-exe/clove/releases/latest) · [Website](https://clove.kshv.me) · [What's new in 3.2](https://github.com/keshav-exe/clove/releases/tag/v3.2)
 
-Open source · MIT · Lifetime license for the signed app · No account · macOS 26
+Open source · MIT · Free · No account · macOS 26
 
 <img src="docs/screenshots/framed/home.png" alt="Clove's Home: what needs a look, and cards for skills, running agents, cleanup, and context" />
 
@@ -115,7 +115,7 @@ The script downloads the latest release and checks it against the release's chec
 
 Or download `Clove-<version>.dmg` from [Releases](https://github.com/keshav-exe/clove/releases/latest), open it, and drag Clove to Applications. Releases are signed and notarized, so it opens like any other app.
 
-The signed app asks for a license key the first time it opens: one lifetime purchase from [clove.kshv.me](https://clove.kshv.me), for one Mac at a time. Building from source doesn't need one.
+Clove is free, with no license key or account.
 
 ## Build from source
 
@@ -131,7 +131,7 @@ Or from the command line:
 xcodebuild -scheme Clove -configuration Release -destination 'platform=macOS' build
 ```
 
-Xcode 26 and the macOS 26 SDK. Builds from source skip the license check, so they're free to use.
+Xcode 26 and the macOS 26 SDK.
 
 To ship a release from a Mac with the Developer ID certificate:
 
@@ -147,7 +147,7 @@ Skills never leave your Mac. Cleanup reads agent transcripts on your Mac only to
 
 Clove shares `~/.agents/.skill-lock.json` with the [skills CLI](https://github.com/vercel-labs/skills), so skills installed either way show where they came from and can be updated by both.
 
-Network calls: skills.sh and GitHub while you use Discover or install and update a skill, optional app update checks, and a license check once a week for the signed app. Installing from Clove sends no telemetry, so those installs don't count toward the skills.sh leaderboard. No analytics. No account.
+Network calls: skills.sh and GitHub while you use Discover or install and update a skill, and optional app update checks. Installing from Clove sends no telemetry, so those installs don't count toward the skills.sh leaderboard. No analytics. No account.
 
 ## Credits
 
@@ -157,4 +157,4 @@ Several 2.0 features came from [Ram (@ramxcodes)](https://x.com/ramxcodes/status
 
 ## License
 
-The source is [MIT](LICENSE): read it, build it, fork it. The signed, notarized download is what the lifetime license pays for, and it funds the work.
+The source is [MIT](LICENSE): read it, build it, fork it.

@@ -35,14 +35,6 @@ struct OnboardingStage: View {
         switch step {
         case .welcome:
             SkillsArt()
-        case .license:
-            MockStack(height: 230) {
-                MockFileCard(fileName: "CLAUDE.md", agent: ("Claude Code", .orange), lines: ["## Conventions", "Use SwiftUI and Swift 6."])
-            } middle: {
-                MockKeyCard(name: "OPENAI_API_KEY")
-            } front: {
-                MockSkillCard(reference: "/swiftui-pro", summary: "Reviews SwiftUI for modern APIs and accessibility.", badges: [("Claude Code", .orange), ("Codex", .green)])
-            }
         case .permissions:
             MockStack {
                 MockFileCard(fileName: "~/Downloads", agent: ("Storage", .orange), lines: ["Xcode.xip", "node_modules/"])

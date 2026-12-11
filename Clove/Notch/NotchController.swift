@@ -13,8 +13,6 @@ import SwiftUI
 @MainActor
 final class NotchController {
     let notch: NotchModel
-    /// Called instead of opening while Clove is locked, to show activation.
-    var onLocked: () -> Void = {}
     private let menu: CloveMenu
 
     private let model: AppModel
@@ -239,11 +237,6 @@ final class NotchController {
     /// Opens on a tab (nil keeps the last one), focused or just to look.
     func open(_ block: PanelBlock? = nil, focused: Bool = true) {
         guard isVisible, !isYielding else { return }
-        guard model.license.isUnlocked else {
-            close()
-            onLocked()
-            return
-        }
         cancelTimers()
         if let block, model.settings.stripTabs.contains(block) {
             model.settings.panelBlock = block
@@ -518,7 +511,7 @@ extension NotchController {
 
     private var takesShotputDrops: Bool {
         isVisible && !isYielding && model.settings.accessMode == .notch
-            && model.settings.showsShotputTab && shotput.takesCaptureDrops && model.license.isUnlocked
+            && model.settings.showsShotputTab && shotput.takesCaptureDrops
     }
 
     /// Something may be about to be dragged. While the button stays down,

@@ -26,15 +26,11 @@ struct LibraryRootView: View {
                 openWindow(id: CloveWindowID.library)
             }
         }
-        .task {
-            await model.license.revalidateIfDue()
-        }
     }
 
-    /// Setup is done and this Mac has a license. Until then the window shows
-    /// the guide, or just its license step for a Mac set up before.
+    /// Setup is done. Until then the window shows the guide.
     private var isReady: Bool {
-        model.license.isUnlocked && model.settings.hasCompletedOnboarding
+        model.settings.hasCompletedOnboarding
     }
 
     private var unlocked: some View {

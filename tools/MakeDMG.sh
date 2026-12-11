@@ -10,7 +10,6 @@ set -euo pipefail
 #   SIGN_ID="Developer ID Application: Your Name (TEAMID)"
 #   NOTARIZE=1                         submit + staple (needs NOTARY_PROFILE)
 #   NOTARY_PROFILE=AC_PASSWORD         notarytool keychain profile name (NOT the app password)
-#   LICENSED=1                         require a license key (official releases only)
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -35,9 +34,6 @@ BUILD_SETTINGS=()
 # it like an archive would; the dSYM next to the app keeps crashes readable.
 if [[ "$CONFIG" == "Release" ]]; then
   BUILD_SETTINGS+=(DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=all)
-fi
-if [[ "${LICENSED:-0}" == "1" ]]; then
-  BUILD_SETTINGS+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CLOVE_LICENSED')
 fi
 
 echo "-> Building ${SCHEME} (${CONFIG})..."

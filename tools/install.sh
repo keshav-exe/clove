@@ -128,5 +128,5 @@ say "Installed Clove $VERSION in $DEST"
 [ "$OPEN" = 1 ] || exit 0
 open "$APP"
 if [ "$WAS_RUNNING" = 0 ]; then
-    echo "The first launch asks for your license key, then walks you through setup."
+    echo "The first launch walks you through setup."
 fi

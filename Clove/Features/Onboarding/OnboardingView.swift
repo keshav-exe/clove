@@ -1,18 +1,11 @@
 import SwiftUI
 
-/// The first-run guide, and the license screen when this Mac has none: words
-/// and choices on the left, a small scene on the right showing what the step
-/// is about. It fills the main window until setup is done.
+/// The first-run guide: words and choices on the left, a small scene on the
+/// right showing what the step is about. It fills the main window until setup
+/// is done.
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, license, permissions, placement, shortcut, shotput, ready
-
-    /// A first run walks every step. A Mac that finished setup but has no
-    /// license (a deactivated key, say) sees the license step alone.
-    @MainActor
-    static func steps(onboarded: Bool) -> [OnboardingStep] {
-        if onboarded { return [.license] }
-        return allCases.filter { $0 != .license || LicenseConfiguration.isRequired }
-    }
+    // The raw value is saved mid-setup, so the numbers stay put. 1 is unused.
+    case welcome = 0, permissions = 2, placement, shortcut, shotput, ready
 }
 
 struct OnboardingView: View {
@@ -21,9 +14,7 @@ struct OnboardingView: View {
     /// and the guide should pick up where it was.
     @AppStorage("onboardingStep") private var savedStep = OnboardingStep.welcome.rawValue
 
-    private var steps: [OnboardingStep] {
-        OnboardingStep.steps(onboarded: model.settings.hasCompletedOnboarding)
-    }
+    private var steps: [OnboardingStep] { OnboardingStep.allCases }
 
     private var step: OnboardingStep {
         let saved = OnboardingStep(rawValue: savedStep) ?? .welcome
@@ -32,21 +23,14 @@ struct OnboardingView: View {
 
     private var index: Int { steps.firstIndex(of: step) ?? 0 }
 
-    private var canAdvance: Bool {
-        step != .license || model.license.isUnlocked
-    }
-
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                if steps.count > 1 {
-                    StepDots(count: steps.count, current: index)
-                        .padding(.bottom, 28)
-                }
+                StepDots(count: steps.count, current: index)
+                    .padding(.bottom, 28)
                 Group {
                     switch step {
                     case .welcome: WelcomeStep()
-                    case .license: LicenseStep(onActivated: advance)
                     case .permissions: PermissionsStep()
                     case .placement: PlacementStep()
                     case .shortcut: ShortcutStep()
@@ -58,7 +42,7 @@ struct OnboardingView: View {
                 .arrives()
                 .id(step)
 
-                if steps.count > 1 { footer }
+                footer
             }
             .padding(.horizontal, 44)
             .padding(.top, 58)
@@ -102,8 +86,7 @@ struct OnboardingView: View {
             }
             .controlSize(.large)
             .buttonStyle(.borderedProminent)
-            .keyboardShortcut(step == .license ? nil : .defaultAction)
-            .disabled(!canAdvance)
+            .keyboardShortcut(.defaultAction)
         }
     }
 
@@ -121,7 +104,6 @@ struct OnboardingView: View {
     }
 
     private func advance() {
-        guard canAdvance else { return }
         if index + 1 < steps.count {
             savedStep = steps[index + 1].rawValue
         } else {

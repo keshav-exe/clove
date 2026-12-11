@@ -64,7 +64,6 @@ final class AppModel {
     let manager: SkillManager
     let cleanup = CleanupStore()
     let storage = StorageStore()
-    let license = LicenseStore()
     let secrets = SecretsStore()
     let running = RunningStore()
     let containers = ContainerStore()
