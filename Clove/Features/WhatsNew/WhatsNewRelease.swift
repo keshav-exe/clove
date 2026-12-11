@@ -432,6 +432,19 @@ enum WhatsNewCatalog {
                 ),
             ]
         ),
+        WhatsNewRelease(
+            version: "4.1",
+            title: "What's New in Clove 4.1",
+            subtitle: "Clove is free.",
+            symbolName: "gift",
+            features: [
+                FeatureHighlight(
+                    symbolName: "gift",
+                    title: "Free",
+                    detail: "Every feature is unlocked. No license key, no purchase, no account."
+                ),
+            ]
+        ),
     ]
 
     static var latest: WhatsNewRelease? {
