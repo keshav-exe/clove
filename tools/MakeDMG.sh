@@ -105,6 +105,10 @@ if command -v create-dmg >/dev/null 2>&1; then
     --hide-extension "$APP_NAME.app"
     --app-drop-link 480 185
     --no-internet-enable
+    # The window layout above, saved from an earlier DMG, so building one
+    # doesn't need permission to control Finder.
+    --skip-jenkins
+    --add-file .DS_Store "$PWD/tools/dmg-layout.DS_Store" 0 0
   )
   if [[ -f "$VOLICON" ]]; then
     CREATE_ARGS+=(--volicon "$VOLICON")
