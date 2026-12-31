@@ -25,6 +25,7 @@ actor ProcessMonitor {
         let started: UInt64
         let args: String
         let executable: String?
+        let isMCPServer: Bool
     }
 
     private var identities: [Int32: Identity] = [:]
@@ -69,7 +70,10 @@ actor ProcessMonitor {
             if let known = identities[pid], known.started == started {
                 identity = known
             } else {
-                identity = Identity(started: started, args: arguments(of: pid) ?? Self.name(info), executable: Self.path(of: pid))
+                let args = arguments(of: pid) ?? Self.name(info)
+                let executable = Self.path(of: pid)
+                let isMCPServer = RunningScanner.isMCPServer(ProcessTable.Entry(pid: pid, parent: 0, elapsed: 0, residentKB: 0, args: args, executable: executable))
+                identity = Identity(started: started, args: args, executable: executable, isMCPServer: isMCPServer)
                 identities[pid] = identity
             }
             let usage = Self.usage(pid)
@@ -92,7 +96,8 @@ actor ProcessMonitor {
                 elapsed: max(0, wall.timeIntervalSince(startDate)),
                 residentKB: Int64(usage?.ri_phys_footprint ?? 0) / 1024,
                 args: identity.args,
-                executable: identity.executable
+                executable: identity.executable,
+                isMCPServer: identity.isMCPServer
             ))
         }
 

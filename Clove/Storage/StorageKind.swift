@@ -45,23 +45,8 @@ enum StorageKind: Int, CaseIterable, Identifiable, Sendable, Codable {
         }
     }
 
-    var hue: StorageHue {
-        switch self {
-        case .apps: .blue
-        case .developer: .green
-        case .photos: .pink
-        case .movies: .violet
-        case .documents: .cyan
-        case .music: .yellow
-        case .system: .neutral
-        case .caches: .orange
-        case .trash: .red
-        }
-    }
-
-    /// The same hue on paper: a stop deeper, so an icon keeps its contrast
-    /// outside the graphite instrument.
-    var paperTint: Color {
+    /// Its colour on the bar, in the legend and beside its files.
+    var tint: Color {
         switch self {
         case .apps: Palette.Vivid.blue
         case .developer: Palette.Vivid.green
@@ -131,55 +116,8 @@ struct StorageRoot: Sendable, Hashable {
     let listsChildren: Bool
 }
 
-/// The bar's colours, the sandbox's OKLCH hues expressed in Display P3.
-struct StorageHue: Sendable, Equatable {
-    let red: Double
-    let green: Double
-    let blue: Double
-
-    static let blue = StorageHue(red: 0.349, green: 0.612, blue: 1.000)
-    static let yellow = StorageHue(red: 0.969, green: 0.818, blue: 0.265)
-    static let green = StorageHue(red: 0.436, green: 0.855, blue: 0.453)
-    static let red = StorageHue(red: 0.941, green: 0.328, blue: 0.284)
-    static let violet = StorageHue(red: 0.639, green: 0.449, blue: 1.000)
-    static let orange = StorageHue(red: 0.982, green: 0.558, blue: 0.233)
-    static let cyan = StorageHue(red: 0.332, green: 0.826, blue: 0.946)
-    static let pink = StorageHue(red: 0.946, green: 0.404, blue: 0.691)
-    /// System files get a cool grey, not a colour of their own.
-    static let neutral = StorageHue(red: 178 / 255, green: 186 / 255, blue: 200 / 255)
-
-    init(red: Double, green: Double, blue: Double) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-    }
-
-    /// From an sRGB hex, for the paper set.
-    init(hex: UInt) {
-        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-    }
-}
-
-extension StorageKind {
-    /// The bar's hue on paper: the web system's deeper vivid set, so cells keep
-    /// their contrast on white. Matches `paperTint`.
-    var lightHue: StorageHue {
-        switch self {
-        case .apps: StorageHue(hex: 0x0278E7)
-        case .developer: StorageHue(hex: 0x00A33A)
-        case .photos: StorageHue(hex: 0xE03694)
-        case .movies: StorageHue(hex: 0x8848E1)
-        case .documents: StorageHue(hex: 0x00A0BA)
-        case .music: StorageHue(hex: 0xDBA000)
-        case .system: StorageHue(hex: 0x8E8E93)
-        case .caches: StorageHue(hex: 0xE86700)
-        case .trash: StorageHue(hex: 0xE23532)
-        }
-    }
-}
-
 enum StorageFormat {
-    /// Decimal gigabytes, like Finder, always with one decimal so numbers don't jump width.
+    /// Decimal gigabytes, like Finder, with one decimal. Under 0.1 GB it's whole megabytes.
     static func gb(_ bytes: Int64) -> String {
         gb(Double(bytes) / 1e9)
     }
@@ -188,6 +126,9 @@ enum StorageFormat {
         let value = max(0, gigabytes)
         if value >= 1000 {
             return String(format: "%.1f TB", value / 1000)
+        }
+        if value < 0.1 {
+            return String(format: "%.0f MB", value * 1000)
         }
         return String(format: "%.1f GB", value)
     }

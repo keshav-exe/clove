@@ -92,4 +92,21 @@ struct SkillManagementTests {
         #expect(tree.folderHash(at: "skills/missing") == nil)
         #expect(SkillsDirectoryClient.skillPaths(in: tree.tree, matching: "demo") == ["skills/demo/SKILL.md"])
     }
+
+    @Test func addsASkillToAProject() async throws {
+        let home = URL.temporaryDirectory.appending(path: "clove-project-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let skill = home.appending(path: ".agents/skills/review")
+        try FileManager.default.createDirectory(at: skill, withIntermediateDirectories: true)
+        try Data("---\nname: review\n---\n".utf8).write(to: skill.appending(path: "SKILL.md"))
+        let project = home.appending(path: "Developer/app")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+
+        let installer = SkillInstaller(home: home)
+        let placed = try await installer.addToProject(skill, name: "review", project: project, targets: [.claude, .cursor])
+        #expect(FileManager.default.fileExists(atPath: placed.appending(path: "SKILL.md").path(percentEncoded: false)))
+        let link = project.appending(path: ".claude/skills/review")
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false)) == "../../.agents/skills/review")
+        #expect(FileManager.default.fileExists(atPath: link.appending(path: "SKILL.md").path(percentEncoded: false)))
+    }
 }

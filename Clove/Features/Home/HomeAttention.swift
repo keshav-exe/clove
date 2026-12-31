@@ -127,17 +127,6 @@ struct HomeAttention: Identifiable {
             ))
         }
 
-        let findings = model.secrets.findings.count
-        if findings > 0 {
-            items.append(HomeAttention(
-                id: "secrets",
-                title: findings == 1 ? "1 API key in plain text" : "\(findings) API keys in plain text",
-                detail: "They're in your shell profile. Move them to the Keychain.",
-                symbolName: "key",
-                destination: .secrets
-            ))
-        }
-
         let devServers = model.running.items(of: .devServer).count
         if devServers > 0 {
             items.append(HomeAttention(

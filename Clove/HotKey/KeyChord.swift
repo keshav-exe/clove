@@ -7,6 +7,8 @@ struct KeyChord: Equatable, Codable, Hashable, Sendable {
     var modifiers: KeyModifiers
 
     static let `default` = KeyChord(keyCode: 49, modifiers: [.control, .option])
+    /// One key away from ⌥Space, which Alfred and others often already have.
+    static let defaultSearch = KeyChord(keyCode: 49, modifiers: [.option, .shift])
 
     var displayString: String {
         modifiers.symbols + keyName

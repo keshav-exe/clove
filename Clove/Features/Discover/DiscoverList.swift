@@ -14,7 +14,7 @@ struct DiscoverList: View {
             PageHeader(title: "Discover", summary: "Popular skills from skills.sh. See what each one does, and whether it passed security checks, before you install it.")
 
             if !skills.isEmpty {
-                ListSection(
+                Card(
                     title: store.isSearching ? "Results" : store.feed.title,
                     note: store.isSearching ? skills.count.formatted() : store.feed.subtitle
                 ) {

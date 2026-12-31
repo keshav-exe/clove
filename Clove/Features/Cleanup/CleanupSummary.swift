@@ -14,7 +14,7 @@ struct CleanupSummary: View {
         Group {
             if let report = cleanup.usage.value {
                 OverviewPage {
-                    PageHeader(title: "Cleanup", summary: "Skills and commands you don't use still take up room in every agent session. Clove checks your history to find them.")
+                    PageHeader(title: "Cleanup", summary: "Skills and commands you don't use still take up room in every agent session.")
 
                     if let result = cleanup.lastResult {
                         CleanupDoneView(result: result, undo: undo, dismiss: cleanup.dismissResult)
@@ -24,54 +24,40 @@ struct CleanupSummary: View {
                         CleanupCallout(
                             candidates: candidates,
                             selected: candidates.filter(cleanup.isSelected),
-                            report: report,
                             window: windowBinding,
                             isRemoving: cleanup.isRemoving,
                             remove: { remove(candidates) }
                         )
 
-                        Tile {
-                            TileHeader(title: "Unused", note: candidates.count.formatted()) {
-                                if !cleanup.alwaysKept.isEmpty {
-                                    Button("\(cleanup.alwaysKept.count) always kept") {
-                                        isShowingKept = true
-                                    }
+                        Card(title: "Unused", note: candidates.count.formatted()) {
+                            if !cleanup.alwaysKept.isEmpty {
+                                Button("\(cleanup.alwaysKept.count) always kept") { isShowingKept = true }
                                     .buttonStyle(.link)
-                                    .prose(12)
                                     .help("Skills and commands you keep out of every cleanup")
-                                }
                             }
+                            CleanupMethodButton(report: report, window: cleanup.window)
                         } content: {
-                            DividedRows {
-                                ForEach(candidates) { candidate in
-                                    CleanupRow(
-                                        candidate: candidate,
-                                        isSelected: cleanup.isSelected(candidate),
-                                        toggle: { cleanup.toggle(candidate) }
-                                    )
-                                    .padding(.vertical, 3)
-                                    .contextMenu {
-                                        Button("Always Keep", systemImage: "lock") {
-                                            withAnimation(.easeOut(duration: 0.2)) { cleanup.alwaysKeep(candidate) }
-                                        }
-                                    }
+                            ForEach(candidates) { candidate in
+                                CleanupRow(
+                                    candidate: candidate,
+                                    isSelected: cleanup.isSelected(candidate),
+                                    toggle: { cleanup.toggle(candidate) }
+                                )
+                                .contextMenu {
+                                    Button("Always Keep", systemImage: "lock") { cleanup.alwaysKeep(candidate) }
                                 }
                             }
                         }
                     }
 
                     CleanupLeftoversCard()
-                    CleanupWorktreesCard()
-                    CleanupHistoryCard()
+                    CleanupMoreCard()
                 }
             } else {
-                ProgressView("Reading agent history…")
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingState(title: "Reading agent history…")
             }
         }
         .navigationTitle("Cleanup")
-        .animation(.smooth(duration: 0.25), value: cleanup.lastResult == nil)
         .toolbar {
             ToolbarItem {
                 Button("Rescan History", systemImage: "arrow.clockwise", action: rescan)

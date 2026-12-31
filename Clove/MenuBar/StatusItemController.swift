@@ -1,13 +1,10 @@
 import AppKit
 
-/// Menu bar mode's icon. A click toggles the panel; a right click or
-/// Control-click opens the same menu the notch's right click does.
+/// Clove's menu bar icon. Any click opens the menu, the system's own way: on
+/// the press, so you can drag to an item and let go.
 @MainActor
-final class StatusItemController: NSObject {
-    var onToggle: () -> Void = {}
-
+final class StatusItemController {
     private let item: NSStatusItem
-    private let menu: NSMenu
 
     var button: NSStatusBarButton? {
         item.button
@@ -15,26 +12,13 @@ final class StatusItemController: NSObject {
 
     init(menu: CloveMenu) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        self.menu = menu.menu
-        super.init()
+        item.autosaveName = "clove-menu"
+        item.menu = menu.menu
         configureButton()
     }
 
     func remove() {
         NSStatusBar.system.removeStatusItem(item)
-    }
-
-    @objc
-    func handleClick(_ sender: NSStatusBarButton) {
-        guard let event = NSApp.currentEvent else {
-            onToggle()
-            return
-        }
-        if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
-            showMenu()
-        } else {
-            onToggle()
-        }
     }
 
     private func configureButton() {
@@ -44,11 +28,8 @@ final class StatusItemController: NSObject {
         image.size = NSSize(width: 18, height: 18)
         button.image = image
         button.imagePosition = .imageOnly
-        button.toolTip = "Clove: click for the panel, right-click for everything else"
+        button.toolTip = "Clove"
         button.setAccessibilityLabel("Clove")
-        button.target = self
-        button.action = #selector(handleClick(_:))
-        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
 
     /// A live number beside the icon, in the menu bar's own font with steady
@@ -67,12 +48,5 @@ final class StatusItemController: NSObject {
             button.imagePosition = .imageOnly
             button.setAccessibilityLabel(reading.map { "Clove, \($0.spoken)" } ?? "Clove")
         }
-    }
-
-    private func showMenu() {
-        // Attached only while it shows, so a left click stays free for the panel.
-        item.menu = menu
-        item.button?.performClick(nil)
-        item.menu = nil
     }
 }

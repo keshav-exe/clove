@@ -10,8 +10,13 @@ struct NowSettingsPane: View {
 
         SettingsPage {
             Section {
-                NowLayoutPreview(sections: settings.nowSections)
-                    .padding(.vertical, 4)
+                NowLayoutPreview(
+                    sections: settings.boardSections.filter {
+                        ($0 != .shortcuts || !settings.boardShortcuts.isEmpty) && ($0 != .limits || settings.showsUsageLimits)
+                    },
+                    shortcuts: settings.boardShortcuts
+                )
+                .padding(.vertical, 4)
                 ReorderableRows(items: orderBinding) { section in
                     Toggle(isOn: settings.sectionBinding(section)) {
                         SettingsLabel(title: section.title, subtitle: section.detail, symbol: section.symbol, tint: section.tint)
@@ -24,6 +29,25 @@ struct NowSettingsPane: View {
             } footer: {
                 Text("Drag to reorder. Empty sections stay hidden. You can also right-click a section in the notch to move or hide it.")
                     .settingsFooter()
+            }
+
+            if settings.boardSections.contains(.shortcuts) {
+                Section {
+                    ReorderableRows(items: shortcutOrder) { shortcut in
+                        Toggle(isOn: settings.shortcutBinding(shortcut)) {
+                            SettingsLabel(title: shortcut.title, subtitle: shortcut.detail, symbol: shortcut.symbol, tint: shortcutTint(shortcut))
+                        }
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+                } header: {
+                    Text("Shortcuts")
+                } footer: {
+                    Text(settings.boardShortcuts.count > CareShortcut.suggestedLimit
+                         ? "\(settings.boardShortcuts.count) shortcuts use multiple rows in the notch. \(CareShortcut.suggestedLimit) fit on one."
+                         : "Pick up to \(CareShortcut.suggestedLimit) to keep them on one line. Drag to reorder. Anything that clears asks for a second tap.")
+                        .settingsFooter()
+                }
             }
 
             Section {
@@ -79,13 +103,29 @@ struct NowSettingsPane: View {
         }
     }
 
+    /// Chosen shortcuts in order, then the rest.
+    private var shortcutOrder: Binding<[CareShortcut]> {
+        let settings = model.settings
+        return Binding {
+            settings.boardShortcuts + CareShortcut.allCases.filter { !settings.boardShortcuts.contains($0) }
+        } set: { order in
+            settings.boardShortcuts = order.filter { settings.boardShortcuts.contains($0) }
+        }
+    }
+
+    /// Ones that run in place in one colour, ones that open a page in another.
+    private func shortcutTint(_ shortcut: CareShortcut) -> Color {
+        if shortcut.needsConfirm { return Palette.Vivid.red }
+        return shortcut.destination == nil ? Palette.Vivid.cyan : Palette.Vivid.blue
+    }
+
     /// Shown sections in order, then the hidden ones, so each has a row to drag.
     private var orderBinding: Binding<[NowSection]> {
         let settings = model.settings
         return Binding {
-            settings.nowSections + NowSection.allCases.filter { !settings.nowSections.contains($0) }
+            settings.boardSections + NowSection.allCases.filter { !settings.boardSections.contains($0) }
         } set: { order in
-            settings.nowSections = order.filter { settings.nowSections.contains($0) }
+            settings.boardSections = order.filter { settings.boardSections.contains($0) }
         }
     }
 }
@@ -135,7 +175,7 @@ private struct LimitStatusRow: View {
                 StatusBadge(text: failure == .expired ? "Sign-in expired" : "Not connected", tint: Palette.Vivid.yellow)
                     .help(failure.message)
             case .loading, nil:
-                ProgressView().controlSize(.small)
+                Loader()
             }
         } label: {
             HStack(spacing: 10) {

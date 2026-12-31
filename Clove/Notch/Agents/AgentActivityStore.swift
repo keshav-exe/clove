@@ -9,6 +9,13 @@ import Observation
 final class AgentActivityStore {
     /// Working sessions first, then the most recently finished.
     private(set) var sessions: [AgentSession] = []
+    /// Agents doing something right now, longest-running first. One whose turn
+    /// ended with only background work out is idle, and isn't counted.
+    ///
+    /// The closed island shows these all day, so this only changes when what
+    /// it shows does: who's working, on what, and in which app. A new step or
+    /// timestamp, about one a second per agent, isn't worth a redraw.
+    private(set) var working: [AgentSession] = []
     /// Tasks that ended while Clove was watching, gathered over a few seconds
     /// so agents finishing together arrive together.
     var onFinished: ([AgentSession]) -> Void = { _ in }
@@ -25,6 +32,12 @@ final class AgentActivityStore {
     /// Sessions seen working, so a transcript that was already finished when
     /// Clove opened doesn't announce itself.
     @ObservationIgnored private var seenWorking: Set<String> = []
+    @ObservationIgnored private let tails = AgentTranscriptTails()
+    /// Transcripts that changed and haven't been read yet. One reader works
+    /// through them, so reads never overlap or land out of order.
+    @ObservationIgnored private var pending: [String: AgentSession.Agent] = [:]
+    @ObservationIgnored private var isReading = false
+    @ObservationIgnored private var lastHostPrune = Date.distantPast
     @ObservationIgnored private var watcher: FileWatcher?
     @ObservationIgnored private var pruneTask: Task<Void, Never>?
     /// Hosts found so far, by session. A conversation never changes app.
@@ -85,13 +98,20 @@ final class AgentActivityStore {
 
     #if DEBUG
     /// For previews and tests.
-    func showPreview(_ sessions: [AgentSession]) { self.sessions = sessions }
+    func showPreview(_ sessions: [AgentSession]) {
+        self.sessions = sessions
+        updateWorking()
+    }
     #endif
 
-    /// Agents doing something right now. One whose turn ended with only
-    /// background work out is idle, and isn't counted.
-    var working: [AgentSession] {
-        sessions.filter(\.isActive)
+    private func updateWorking() {
+        let next = sessions.filter(\.isActive).sorted {
+            ($0.startedAt ?? .distantPast, $0.id) < ($1.startedAt ?? .distantPast, $1.id)
+        }
+        let isSame = next.elementsEqual(working) { lhs, rhs in
+            lhs.id == rhs.id && lhs.title == rhs.title && lhs.folder == rhs.folder && lhs.host == rhs.host
+        }
+        if !isSame { working = next }
     }
 
     func start() {
@@ -106,7 +126,10 @@ final class AgentActivityStore {
         pruneTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(20))
-                self?.publish()
+                guard let self, !byID.isEmpty else { continue }
+                publish()
+                pruneHosts()
+                await tails.keep(only: Set(byID.keys))
             }
         }
     }
@@ -141,34 +164,42 @@ final class AgentActivityStore {
             }
             return nil
         }
-        guard !jobs.isEmpty else { return }
-        Task {
-            let read = await Task.detached(priority: .utility) {
-                jobs.map { path, agent in (path, AgentTranscriptReader.read(URL(filePath: path), agent: agent)) }
-            }.value
-            for (path, session) in read {
-                guard let session else {
-                    byID[path] = nil
-                    continue
-                }
-                let previous = byID[path]
-                byID[path] = session
-                if session.state == .working {
-                    seenWorking.insert(path)
-                    if hasLoaded, previous?.state != .working || previous?.promptID != session.promptID {
-                        noteStart(path, session)
-                    } else if !hasLoaded {
-                        announcedStart[path] = session.promptID ?? ""
-                    }
-                }
-                if session.state == .finished, previous?.state != .finished, seenWorking.contains(path) {
-                    settle(path)
+        for (path, agent) in jobs { pending[path] = agent }
+        guard !pending.isEmpty, !isReading else { return }
+        isReading = true
+        Task(priority: .utility) {
+            while !pending.isEmpty {
+                let batch = pending.map { (path: $0.key, agent: $0.value) }
+                pending = [:]
+                apply(await tails.read(batch))
+            }
+            isReading = false
+        }
+    }
+
+    private func apply(_ read: [(path: String, session: AgentSession?)]) {
+        for (path, session) in read {
+            guard let session else {
+                byID[path] = nil
+                continue
+            }
+            let previous = byID[path]
+            byID[path] = session
+            if session.state == .working {
+                seenWorking.insert(path)
+                if hasLoaded, previous?.state != .working || previous?.promptID != session.promptID {
+                    noteStart(path, session)
+                } else if !hasLoaded {
+                    announcedStart[path] = session.promptID ?? ""
                 }
             }
-            hasLoaded = true
-            publish()
-            findHosts()
+            if session.state == .finished, previous?.state != .finished, seenWorking.contains(path) {
+                settle(path)
+            }
         }
+        hasLoaded = true
+        publish()
+        findHosts()
     }
 
     /// Announces a task starting once it's still going after a moment, with
@@ -260,12 +291,6 @@ final class AgentActivityStore {
             byID[path]?.state = .interrupted
             hosts[path] = AgentHost(bundlePath: host.bundlePath, bundleID: host.bundleID, name: host.name, agentPID: 0)
         }
-        // Remembered apps outlive a session on the board by a day, for when it comes back.
-        if hasLoaded {
-            let before = hosts.count
-            hosts = hosts.filter { byID[$0.key] != nil || Self.recentlyWritten($0.key, now: now) }
-            if hosts.count != before { saveHosts() }
-        }
         announcedStart = announcedStart.filter { byID[$0.key] != nil }
         lastHostLookup = lastHostLookup.filter { byID[$0.key] != nil }
         let next = byID.values.map { session in
@@ -276,7 +301,21 @@ final class AgentActivityStore {
             if (lhs.state == .working) != (rhs.state == .working) { return lhs.state == .working }
             return lhs.updatedAt > rhs.updatedAt
         }
-        if next != sessions { sessions = next }
+        if next != sessions {
+            sessions = next
+            updateWorking()
+        }
+    }
+
+    /// Remembered apps outlive a session on the board by a day, for when it
+    /// comes back. Checking looks at a file for each, so it's done now and then.
+    private func pruneHosts() {
+        let now = Date.now
+        guard hasLoaded, now.timeIntervalSince(lastHostPrune) > 600 else { return }
+        lastHostPrune = now
+        let before = hosts.count
+        hosts = hosts.filter { byID[$0.key] != nil || Self.recentlyWritten($0.key, now: now) }
+        if hosts.count != before { saveHosts() }
     }
 
     nonisolated private static func recentFiles(in root: URL, depth: Int, since cutoff: Date) -> [URL] {

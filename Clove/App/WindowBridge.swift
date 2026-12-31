@@ -10,7 +10,6 @@ final class WindowBridge {
 
     var panelWindow: NSWindow?
 
-    var openLibraryWindow: (() -> Void)?
     var toggleQuickPanel: () -> Void = {}
     /// Set by the app delegate, which owns the global hotkey.
     var suspendHotKey: (Bool) -> Void = { _ in }

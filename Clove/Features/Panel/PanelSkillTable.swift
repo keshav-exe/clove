@@ -26,7 +26,7 @@ struct PanelSkillTable: NSViewRepresentable {
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
         scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
+        scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 4, right: 0)
 
         let table = PanelNSTableView()
         table.delegate = context.coordinator
@@ -110,6 +110,16 @@ final class PanelSkillTableCoordinator: NSObject, NSTableViewDelegate, NSTableVi
         let rowRect = table.rect(ofRow: target)
         let needsScroll = forceScroll || !table.visibleRect.contains(rowRect)
         guard needsScroll else { return }
+        // The first skill of a section brings its title along.
+        if target > 0, rows[target - 1].skillID == nil {
+            if target == 1, let scroll = table.enclosingScrollView {
+                // All the way up. This also holds before the list has a height,
+                // when scrolling to a row would land just past the title.
+                table.scroll(CGPoint(x: 0, y: -scroll.contentInsets.top))
+                return
+            }
+            table.scrollRowToVisible(target - 1)
+        }
         table.scrollRowToVisible(target)
     }
 
@@ -129,7 +139,8 @@ final class PanelSkillTableCoordinator: NSObject, NSTableViewDelegate, NSTableVi
         guard rows.indices.contains(row) else { return PanelSkillTableMetrics.skillHeight }
         switch rows[row] {
         case .header:
-            return PanelSkillTableMetrics.headerHeight
+            // The first title already has the table's own margin above it.
+            return row == 0 ? PanelSkillTableMetrics.firstHeaderHeight : PanelSkillTableMetrics.headerHeight
         case .skill:
             return PanelSkillTableMetrics.skillHeight
         }
@@ -166,8 +177,9 @@ final class PanelSkillTableCoordinator: NSObject, NSTableViewDelegate, NSTableVi
 }
 
 private enum PanelSkillTableMetrics {
-    static let headerHeight: CGFloat = 22
-    static let skillHeight: CGFloat = 58
+    static let headerHeight: CGFloat = 28
+    static let firstHeaderHeight: CGFloat = 21
+    static let skillHeight: CGFloat = 50
 }
 
 private final class PanelNSTableView: NSTableView {
@@ -190,8 +202,8 @@ private final class PanelSkillHostingCell: NSTableCellView {
         hosting.translatesAutoresizingMaskIntoConstraints = false
         addSubview(hosting)
         NSLayoutConstraint.activate([
-            hosting.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
-            hosting.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            hosting.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            hosting.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
             hosting.topAnchor.constraint(equalTo: topAnchor, constant: 2),
             hosting.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
         ])

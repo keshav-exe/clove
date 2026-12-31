@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 // Small pictures of the notch, so a setting shows what it changes. Each is
-// laid out at full size with the island's own type, symbols, cards and app
+// laid out at full size with the island's own type, symbols and app
 // icons, then shrunk, so it reads as the real thing rather than a cartoon.
 
 extension NowSection {
@@ -13,17 +13,23 @@ extension NowSection {
         case .limits: Palette.Vivid.blue
         case .busy: Palette.Vivid.orange
         case .elsewhere: Color(white: 0.5)
+        case .vitals: Palette.mint
+        case .playing: Palette.Vivid.pink
+        case .shortcuts: Palette.Vivid.cyan
         }
     }
 
     /// What the section shows, for its row in Settings.
     var detail: String {
         switch self {
-        case .agents: "What each agent is doing, step by step, and which file it's changing"
+        case .agents: "The current step and file changes for each conversation"
         case .ports: "Running dev servers and the apps using ports"
         case .limits: "How much of your Claude, Codex and Cursor plans you've used"
-        case .busy: "Apps using a lot of CPU right now"
+        case .busy: "The two busiest apps or commands, measured per CPU core"
         case .elsewhere: "How many MCP servers and containers are running"
+        case .vitals: "Live CPU and memory meters while Now is open"
+        case .playing: "The current song or video, with play and skip"
+        case .shortcuts: "Choose the actions and pages to keep within reach"
         }
     }
 }
@@ -169,122 +175,32 @@ private enum PreviewSample {
     )
 }
 
-/// An agent at work, as its card on the Now board.
-private struct PreviewAgentCard: View {
-    var showsSteps = true
-
-    var body: some View {
-        let session = PreviewSample.session
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                AgentAppIcon(session: session, size: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(session.title ?? "")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Claude · \(session.project)")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(1)
-                Spacer(minLength: 8)
-                HStack(spacing: 5) {
-                    Circle().fill(session.glowColors.first ?? Palette.mint).frame(width: 6, height: 6)
-                    Text("Working")
-                }
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .frame(height: 22)
-                .background(.primary.opacity(0.06), in: .capsule)
-            }
-            if showsSteps {
-                VStack(alignment: .leading, spacing: 5) {
-                    step("checkmark", "Read Onboarding.swift", isCurrent: false)
-                    step("arrow.right", "Edit Onboarding.swift", isCurrent: true)
-                    HStack(spacing: 6) {
-                        Image(systemName: "doc.text")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                            .frame(width: 12)
-                        Text("Onboarding.swift")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        Text("+12").foregroundStyle(Palette.mint)
-                        Text("−3").foregroundStyle(Palette.Vivid.red)
-                    }
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .padding(.top, 2)
-                }
-                .padding(.leading, 38)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, showsSteps ? 14 : 12)
-        // The glow caught mid-breath: a picture shouldn't redraw every frame.
-        .background {
-            BreathingGlow(colors: session.glowColors, isStill: true)
-                .clipShape(.rect(cornerRadius: 18, style: .continuous))
-        }
-        .notchCard()
-    }
-
-    private func step(_ symbol: String, _ text: String, isCurrent: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 8.5, weight: .bold))
-                .foregroundStyle(isCurrent ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                .frame(width: 12)
-            Text(text)
-                .font(.system(size: 11.5, weight: isCurrent ? .medium : .regular))
-                .foregroundStyle(isCurrent ? .primary : .secondary)
-        }
-    }
-}
-
 /// The Now tab's sections, drawn the way the board draws them.
 private struct PreviewNowSection: View {
     let section: NowSection
+    let shortcuts: [CareShortcut]
 
     var body: some View {
         switch section {
         case .agents:
-            PreviewAgentCard()
+            AgentRows(sessions: [PreviewSample.session])
         case .ports:
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 8) {
                 port(":3000", "vite · site", isServer: true)
                 port(":5432", "Postgres", isServer: false)
             }
-            .padding(4)
-            .notchCard()
         case .limits:
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Metrics.islandGap) {
                 limit(.claude, plan: "Max", used: 42, footnote: "Resets in 2h 10m", week: 18)
                 limit(.codex, plan: "Plus", used: 76, footnote: "Resets in 4h", week: 31)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 13)
-            .notchCard()
         case .busy:
-            HStack(spacing: 8) {
-                Image(systemName: "flame")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.Vivid.orange)
-                    .frame(width: 12)
-                Text("Xcode 180% · Simulator 64%")
-                    .font(.system(size: 12, weight: .medium))
-                Spacer(minLength: 6)
-                Text("Busy")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 34)
-            .notchCard(radius: 10)
+            TopApps(groups: [
+                AppActivity(id: "xcode", kind: .app(bundlePath: "/Applications/Xcode.app", bundleID: nil),
+                            name: "Xcode", rootPID: 1, cpu: 128, memoryBytes: 0, members: [], processCount: 1, isClove: false),
+                AppActivity(id: "swift", kind: .command, name: "swift", rootPID: 2, cpu: 37,
+                            memoryBytes: 0, members: [], processCount: 1, isClove: false),
+            ])
         case .elsewhere:
             HStack(spacing: 10) {
                 label("3 MCP servers", "server.rack")
@@ -295,8 +211,14 @@ private struct PreviewNowSection: View {
             }
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 4)
+        case .vitals:
+            ActivityMeters(samples: [18, 24, 62, 47, 31, 21, 38, 23].map {
+                CareVitals(cpu: $0, memory: 61, pressure: .normal)
+            })
+        case .playing:
+            NowPlayingRow(track: NowPlayingTrack(title: "Midnight City", artist: "M83", app: "com.apple.Music", isPlaying: true))
+        case .shortcuts:
+            ShortcutStrip(shortcuts: shortcuts)
         }
     }
 
@@ -319,8 +241,7 @@ private struct PreviewNowSection: View {
                     .background(.primary.opacity(0.14), in: .capsule)
             }
         }
-        .padding(.horizontal, 10)
-        .frame(height: 34)
+        .frame(height: 30)
     }
 
     private func limit(_ agent: LimitsAgent, plan: String, used: Double, footnote: String, week: Int) -> some View {
@@ -372,34 +293,17 @@ private struct PreviewNowSection: View {
 /// The Now tab as it will look: the shown sections, in order.
 struct NowLayoutPreview: View {
     let sections: [NowSection]
+    let shortcuts: [CareShortcut]
 
     var body: some View {
         Shrunk(width: 1040, scale: 0.5) {
             PreviewIsland {
                 PreviewTabStrip(blocks: [.now, .skills, .storage])
-                VStack(spacing: 8) {
-                    if sections.isEmpty {
-                        VStack(spacing: 6) {
-                            Image(systemName: "moon.zzz")
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            Text("All quiet")
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
-                    }
-                    ForEach(sections) { section in
-                        PreviewNowSection(section: section)
-                            .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
-                    }
+                NowStack(sections: sections) { section in
+                    PreviewNowSection(section: section, shortcuts: shortcuts)
                 }
-                .padding(.horizontal, 10)
-                .padding(.top, 6)
-                .padding(.bottom, 12)
             }
         }
-        .animation(.spring(duration: 0.35, bounce: 0.1), value: sections)
         .frame(maxWidth: .infinity)
         .accessibilityElement()
         .accessibilityLabel("Preview: " + (sections.isEmpty ? "nothing shown" : sections.map(\.title).joined(separator: ", ")))
@@ -463,7 +367,7 @@ struct AccessModeCard: View {
             Shrunk(width: 540, height: 144, scale: 0.5) {
                 PreviewIsland(width: 380) {
                     PreviewTabStrip(blocks: [.now, .skills, .storage, .trending])
-                    PreviewAgentCard(showsSteps: false)
+                    AgentRows(sessions: [PreviewSample.session])
                         .padding(.horizontal, 10)
                         .padding(.top, 6)
                         .padding(.bottom, 12)
@@ -475,7 +379,7 @@ struct AccessModeCard: View {
                     PreviewMenuBar(showsCloveIcon: true)
                     VStack(spacing: 0) {
                         PreviewTabStrip(blocks: [.now, .skills, .storage, .trending], gap: 0)
-                        PreviewAgentCard(showsSteps: false)
+                        AgentRows(sessions: [PreviewSample.session])
                             .padding(.horizontal, 10)
                             .padding(.top, 2)
                             .padding(.bottom, 12)

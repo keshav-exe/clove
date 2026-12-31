@@ -7,8 +7,11 @@ enum SidebarItem: Hashable, Sendable {
     case library(LibraryFilter)
     case cleanup
     case storage
-    case resources(ResourceKind)
-    case secrets
     case running
     case worktrees
+    case clean
+    case apps
+    case optimize
+    case health
+    case explorer
 }

@@ -22,6 +22,7 @@ struct SettingsView: View {
         switch pane {
         case .general: GeneralSettingsPane()
         case .now: NowSettingsPane()
+        case .menuBar: MenuBarSettingsPane()
         case .sources: SourcesSettingsPane()
         case .shortcuts: ShortcutsSettingsPane()
         case .privacy: PrivacySettingsPane()
@@ -49,6 +50,11 @@ enum SettingsOpener {
     /// Opens Settings on the Now pane.
     static func openNow() {
         SettingsRouter.shared.pane = .now
+        WindowBridge.shared.showSettings()
+    }
+
+    static func openMenuBar() {
+        SettingsRouter.shared.pane = .menuBar
         WindowBridge.shared.showSettings()
     }
 }

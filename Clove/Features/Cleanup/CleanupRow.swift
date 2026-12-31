@@ -7,39 +7,28 @@ struct CleanupRow: View {
     let toggle: () -> Void
 
     var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: Metrics.spacingM) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-                    .contentTransition(.symbolEffect(.replace))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(candidate.displayName)
-                        .font(.body.weight(.medium))
-                        .lineLimit(1)
-                    HStack(spacing: Metrics.spacingXS) {
-                        if case .resource = candidate.item {
-                            Text(candidate.kindTitle)
-                            Text("·")
-                        }
-                        LastUsedText(date: candidate.lastUsed)
-                        Text("·")
-                        Text("\(candidate.tokens, format: .number) tokens")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        HStack(spacing: Metrics.spacingM) {
+            Toggle(candidate.displayName, isOn: Binding { isSelected } set: { _ in toggle() })
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Metrics.spacingS) {
+                    Text(candidate.displayName).prose(13, .medium).foregroundStyle(Palette.ink)
+                    if case .command = candidate.item { Badge(text: candidate.kindTitle) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                LastUsedText(date: candidate.lastUsed).prose(12).foregroundStyle(Palette.inkSecondary)
             }
-            .padding(.vertical, 3)
-            .contentShape(.rect)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            RowValue(text: "\(candidate.tokens.formatted()) tokens", width: 90)
         }
-        .buttonStyle(.plain)
-        .opacity(isSelected ? 1 : 0.6)
+        .cardRow(vertical: 8)
+        .contentShape(.rect)
+        .onTapGesture(perform: toggle)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isToggle)
         .accessibilityLabel("\(candidate.kindTitle) \(candidate.displayName)")
         .accessibilityValue(isSelected ? "Will be removed" : "Kept")
-        .accessibilityHint("Toggles whether this skill is removed")
+        .accessibilityAction(.default, toggle)
     }
 }

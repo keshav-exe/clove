@@ -1,29 +1,45 @@
 import Foundation
 
-/// Reads the end of an agent's transcript into an `AgentSession`. Only the
-/// tail is read: the current turn is what the notch shows, and transcripts
-/// run to many megabytes.
+/// Turns the lines of an agent's transcript into an `AgentSession`, one line
+/// at a time. `AgentTranscriptTail` feeds it as the agent writes.
 enum AgentTranscriptReader {
-    /// How much of the file's end to read. A turn's steps fit well inside this.
-    static let tailBytes = 384 * 1024
     /// Steps kept per turn: the island shows the last few.
     static let maxSteps = 6
 
-    static func read(_ file: URL, agent: AgentSession.Agent) -> AgentSession? {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
-        defer { try? handle.close() }
-        guard let size = try? handle.seekToEnd() else { return nil }
-        let start = size > UInt64(tailBytes) ? size - UInt64(tailBytes) : 0
-        try? handle.seek(toOffset: start)
-        guard let data = try? handle.readToEnd(), let text = String(data: data, encoding: .utf8) else { return nil }
-        var lines = text.split(separator: "\n", omittingEmptySubsequences: true)
-        // The first line of a partial read is cut in half.
-        if start > 0, !lines.isEmpty { lines.removeFirst() }
-        let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .now
-        switch agent {
-        case .claude: return claude(lines: lines, id: file.path, modified: modified)
-        case .codex: return codex(lines: lines, id: file.path, modified: modified)
+    /// A session being read. Keeps what the lines so far said, so new lines
+    /// carry on from there.
+    struct Parser {
+        private var session: AgentSession
+        private var sawTurn = false
+
+        init(agent: AgentSession.Agent, id: String) {
+            session = AgentSession(id: id, agent: agent, folder: nil, title: nil, state: .working, steps: [], change: nil, summary: nil, updatedAt: .distantPast)
         }
+
+        /// False when the line isn't a whole JSON object.
+        @discardableResult
+        mutating func add(_ line: Data) -> Bool {
+            guard let entry = AgentTranscriptReader.object(line) else { return false }
+            switch session.agent {
+            case .claude: AgentTranscriptReader.addClaude(entry, to: &session, sawTurn: &sawTurn)
+            case .codex: AgentTranscriptReader.addCodex(entry, to: &session, sawTurn: &sawTurn)
+            }
+            return true
+        }
+
+        /// Nil until the transcript shows a turn.
+        func session(modified: Date) -> AgentSession? {
+            guard sawTurn else { return nil }
+            var session = session
+            session.updatedAt = modified
+            return session
+        }
+    }
+
+    private static func parse(_ lines: [Substring], agent: AgentSession.Agent, id: String, modified: Date) -> AgentSession? {
+        var parser = Parser(agent: agent, id: id)
+        for line in lines { parser.add(Data(line.utf8)) }
+        return parser.session(modified: modified)
     }
 
     // MARK: - Claude Code
@@ -32,100 +48,97 @@ enum AgentTranscriptReader {
     /// `assistant` entries carrying `tool_use` blocks and `user` entries
     /// carrying their `tool_result`s or your next prompt.
     static func claude(lines: [Substring], id: String, modified: Date) -> AgentSession? {
-        var session = AgentSession(id: id, agent: .claude, folder: nil, title: nil, state: .working, steps: [], change: nil, summary: nil, updatedAt: modified)
-        var sawTurn = false
+        parse(lines, agent: .claude, id: id, modified: modified)
+    }
 
-        for line in lines {
-            guard let entry = object(line) else { continue }
-            let type = entry["type"] as? String
-            if let title = entry["customTitle"] as? String ?? entry["agentName"] as? String, !title.isEmpty {
-                session.title = title
-            }
-            // Subagents write into the same file; their steps aren't the session's.
-            if entry["isSidechain"] as? Bool == true { continue }
-            if let cwd = entry["cwd"] as? String, !cwd.isEmpty {
-                session.folder = URL(filePath: cwd, directoryHint: .isDirectory)
-            }
-            guard let message = entry["message"] as? [String: Any] else { continue }
+    private static func addClaude(_ entry: [String: Any], to session: inout AgentSession, sawTurn: inout Bool) {
+        let type = entry["type"] as? String
+        if let title = entry["customTitle"] as? String ?? entry["agentName"] as? String, !title.isEmpty {
+            session.title = title
+        }
+        // Subagents write into the same file; their steps aren't the session's.
+        if entry["isSidechain"] as? Bool == true { return }
+        if let cwd = entry["cwd"] as? String, !cwd.isEmpty {
+            session.folder = URL(filePath: cwd, directoryHint: .isDirectory)
+        }
+        guard let message = entry["message"] as? [String: Any] else { return }
 
-            if type == "user" {
-                if entry["isMeta"] as? Bool == true { continue }
-                if let prompt = message["content"] as? String {
-                    if isInterruption(prompt) {
-                        session.state = .interrupted
-                    } else if let job = finishedJob(prompt) {
-                        session.backgroundJobs.remove(job)
-                        // The report wakes the agent up to read it.
-                        session.awaitsBackground = false
-                    } else if !isSystemText(prompt) {
-                        startTurn(&session, entry: entry)
-                        sawTurn = true
-                    }
-                    continue
-                }
-                guard let blocks = message["content"] as? [[String: Any]] else { continue }
-                var startsTurn = false
-                for block in blocks {
-                    switch block["type"] as? String {
-                    case "tool_result":
-                        if let toolID = block["tool_use_id"] as? String {
-                            markDone(toolID, in: &session)
-                        }
-                    case "text":
-                        let text = block["text"] as? String ?? ""
-                        if isInterruption(text) {
-                            session.state = .interrupted
-                        } else if let job = finishedJob(text) {
-                            session.backgroundJobs.remove(job)
-                            session.awaitsBackground = false
-                        } else if !isSystemText(text) {
-                            startsTurn = true
-                        }
-                    default:
-                        break
-                    }
-                }
-                if startsTurn {
+        if type == "user" {
+            if entry["isMeta"] as? Bool == true { return }
+            if let prompt = message["content"] as? String {
+                if isInterruption(prompt) {
+                    session.state = .interrupted
+                } else if let job = finishedJob(prompt) {
+                    session.backgroundJobs.remove(job)
+                    // The report wakes the agent up to read it.
+                    session.awaitsBackground = false
+                } else if !isSystemText(prompt) {
                     startTurn(&session, entry: entry)
                     sawTurn = true
                 }
-            } else if type == "assistant" {
-                sawTurn = true
-                // A request that failed for good (a usage limit, an outage) ends the task.
-                if entry["isApiErrorMessage"] as? Bool == true {
-                    let text = (message["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.first
-                    session.failure = text.flatMap(firstLine) ?? "The request failed."
-                    session.state = .finished
-                    session.asksQuestion = false
-                    continue
-                }
-                session.state = .working
-                session.awaitsBackground = false
-                for block in message["content"] as? [[String: Any]] ?? [] {
-                    switch block["type"] as? String {
-                    case "tool_use":
-                        let name = block["name"] as? String ?? "Tool"
-                        let input = block["input"] as? [String: Any] ?? [:]
-                        let id = block["id"] as? String ?? UUID().uuidString
-                        addStep(id: id, tool: name, input: input, to: &session)
-                        if input["run_in_background"] as? Bool == true { session.backgroundJobs.insert(id) }
-                    case "text":
-                        if let text = block["text"] as? String, let line = firstLine(text) {
-                            session.summary = line
-                            session.asksQuestion = lastLine(text)?.hasSuffix("?") == true
-                        }
-                    default:
-                        break
+                return
+            }
+            guard let blocks = message["content"] as? [[String: Any]] else { return }
+            var startsTurn = false
+            for block in blocks {
+                switch block["type"] as? String {
+                case "tool_result":
+                    if let toolID = block["tool_use_id"] as? String {
+                        markDone(toolID, in: &session)
                     }
-                }
-                // The turn ending isn't the task ending while background work is still out.
-                if message["stop_reason"] as? String == "end_turn", session.currentStep == nil {
-                    session.state = session.backgroundJobs.isEmpty ? .finished : .working
-                    session.awaitsBackground = !session.backgroundJobs.isEmpty
+                case "text":
+                    let text = block["text"] as? String ?? ""
+                    if isInterruption(text) {
+                        session.state = .interrupted
+                    } else if let job = finishedJob(text) {
+                        session.backgroundJobs.remove(job)
+                        session.awaitsBackground = false
+                    } else if !isSystemText(text) {
+                        startsTurn = true
+                    }
+                default:
+                    break
                 }
             }
+            if startsTurn {
+                startTurn(&session, entry: entry)
+                sawTurn = true
+            }
+        } else if type == "assistant" {
+            sawTurn = true
+            // A request that failed for good (a usage limit, an outage) ends the task.
+            if entry["isApiErrorMessage"] as? Bool == true {
+                let text = (message["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.first
+                session.failure = text.flatMap(firstLine) ?? "The request failed."
+                session.state = .finished
+                session.asksQuestion = false
+                return
+            }
+            session.state = .working
+            session.awaitsBackground = false
+            for block in message["content"] as? [[String: Any]] ?? [] {
+                switch block["type"] as? String {
+                case "tool_use":
+                    let name = block["name"] as? String ?? "Tool"
+                    let input = block["input"] as? [String: Any] ?? [:]
+                    let id = block["id"] as? String ?? UUID().uuidString
+                    addStep(id: id, tool: name, input: input, to: &session)
+                    if input["run_in_background"] as? Bool == true { session.backgroundJobs.insert(id) }
+                case "text":
+                    if let text = block["text"] as? String, let line = firstLine(text) {
+                        session.summary = line
+                        session.asksQuestion = lastLine(text)?.hasSuffix("?") == true
+                    }
+                default:
+                    break
+                }
+            }
+            // The turn ending isn't the task ending while background work is still out.
+            if message["stop_reason"] as? String == "end_turn", session.currentStep == nil {
+                session.state = session.backgroundJobs.isEmpty ? .finished : .working
+                session.awaitsBackground = !session.backgroundJobs.isEmpty
+            }
         }
-        return sawTurn ? session : nil
     }
 
     private static func addStep(id: String, tool: String, input: [String: Any], to session: inout AgentSession) {
@@ -178,73 +191,71 @@ enum AgentTranscriptReader {
     /// `~/.codex/sessions/<y>/<m>/<d>/rollout-*.jsonl`: `event_msg` entries
     /// mark turns starting and ending, `response_item` entries carry tool calls.
     static func codex(lines: [Substring], id: String, modified: Date) -> AgentSession? {
-        var session = AgentSession(id: id, agent: .codex, folder: nil, title: nil, state: .working, steps: [], change: nil, summary: nil, updatedAt: modified)
-        var sawTurn = false
+        parse(lines, agent: .codex, id: id, modified: modified)
+    }
 
-        for line in lines {
-            guard let entry = object(line), let payload = entry["payload"] as? [String: Any] else { continue }
-            let kind = payload["type"] as? String
-            switch entry["type"] as? String {
-            case "session_meta", "turn_context":
-                if let cwd = payload["cwd"] as? String, !cwd.isEmpty {
-                    session.folder = URL(filePath: cwd, directoryHint: .isDirectory)
+    private static func addCodex(_ entry: [String: Any], to session: inout AgentSession, sawTurn: inout Bool) {
+        guard let payload = entry["payload"] as? [String: Any] else { return }
+        let kind = payload["type"] as? String
+        switch entry["type"] as? String {
+        case "session_meta", "turn_context":
+            if let cwd = payload["cwd"] as? String, !cwd.isEmpty {
+                session.folder = URL(filePath: cwd, directoryHint: .isDirectory)
+            }
+        case "event_msg":
+            switch kind {
+            case "task_started", "user_message":
+                if !sawTurn || session.state != .working { startTurn(&session, entry: entry) }
+                sawTurn = true
+            case "task_complete":
+                sawTurn = true
+                session.state = .finished
+                for index in session.steps.indices { session.steps[index].isDone = true }
+                if let text = payload["last_agent_message"] as? String, let line = firstLine(text) {
+                    session.summary = line
+                    session.asksQuestion = lastLine(text)?.hasSuffix("?") == true
                 }
-            case "event_msg":
-                switch kind {
-                case "task_started", "user_message":
-                    if !sawTurn || session.state != .working { startTurn(&session, entry: entry) }
-                    sawTurn = true
-                case "task_complete":
-                    sawTurn = true
-                    session.state = .finished
-                    for index in session.steps.indices { session.steps[index].isDone = true }
-                    if let text = payload["last_agent_message"] as? String, let line = firstLine(text) {
-                        session.summary = line
-                        session.asksQuestion = lastLine(text)?.hasSuffix("?") == true
-                    }
-                case "turn_aborted":
-                    session.state = .interrupted
-                default:
-                    break
-                }
-            case "response_item":
-                switch kind {
-                case "function_call", "local_shell_call":
-                    sawTurn = true
-                    session.state = .working
-                    let arguments = (payload["arguments"] as? String).flatMap { object(Substring($0)) } ?? [:]
-                    let command = arguments["command"] as? [String] ?? (arguments["cmd"] as? String).map { [$0] } ?? []
-                    let shell = command.last.flatMap(commandName)
-                    session.steps.append(AgentSession.Step(id: payload["call_id"] as? String ?? UUID().uuidString, verb: "Run", target: shell, isDone: false))
-                case "custom_tool_call":
-                    sawTurn = true
-                    session.state = .working
-                    let callID = payload["call_id"] as? String ?? UUID().uuidString
-                    if payload["name"] as? String == "apply_patch", let patch = payload["input"] as? String {
-                        let files = patchFiles(patch)
-                        session.steps.append(AgentSession.Step(id: callID, verb: "Edit", target: files.first.map { URL(filePath: $0.path).lastPathComponent }, isDone: false))
-                        for file in files {
-                            recordChange(file: file.path, counts: (file.added, file.removed), in: &session)
-                        }
-                    } else {
-                        session.steps.append(AgentSession.Step(id: callID, verb: (payload["name"] as? String) ?? "Tool", target: nil, isDone: false))
-                    }
-                case "function_call_output", "custom_tool_call_output":
-                    if let callID = payload["call_id"] as? String { markDone(callID, in: &session) }
-                case "message":
-                    guard payload["role"] as? String == "assistant" else { break }
-                    for block in payload["content"] as? [[String: Any]] ?? [] {
-                        if let text = block["text"] as? String, let line = firstLine(text) { session.summary = line }
-                    }
-                default:
-                    break
-                }
-                if session.steps.count > maxSteps { session.steps.removeFirst(session.steps.count - maxSteps) }
+            case "turn_aborted":
+                session.state = .interrupted
             default:
                 break
             }
+        case "response_item":
+            switch kind {
+            case "function_call", "local_shell_call":
+                sawTurn = true
+                session.state = .working
+                let arguments = (payload["arguments"] as? String).flatMap { object(Data($0.utf8)) } ?? [:]
+                let command = arguments["command"] as? [String] ?? (arguments["cmd"] as? String).map { [$0] } ?? []
+                let shell = command.last.flatMap(commandName)
+                session.steps.append(AgentSession.Step(id: payload["call_id"] as? String ?? UUID().uuidString, verb: "Run", target: shell, isDone: false))
+            case "custom_tool_call":
+                sawTurn = true
+                session.state = .working
+                let callID = payload["call_id"] as? String ?? UUID().uuidString
+                if payload["name"] as? String == "apply_patch", let patch = payload["input"] as? String {
+                    let files = patchFiles(patch)
+                    session.steps.append(AgentSession.Step(id: callID, verb: "Edit", target: files.first.map { URL(filePath: $0.path).lastPathComponent }, isDone: false))
+                    for file in files {
+                        recordChange(file: file.path, counts: (file.added, file.removed), in: &session)
+                    }
+                } else {
+                    session.steps.append(AgentSession.Step(id: callID, verb: (payload["name"] as? String) ?? "Tool", target: nil, isDone: false))
+                }
+            case "function_call_output", "custom_tool_call_output":
+                if let callID = payload["call_id"] as? String { markDone(callID, in: &session) }
+            case "message":
+                guard payload["role"] as? String == "assistant" else { break }
+                for block in payload["content"] as? [[String: Any]] ?? [] {
+                    if let text = block["text"] as? String, let line = firstLine(text) { session.summary = line }
+                }
+            default:
+                break
+            }
+            if session.steps.count > maxSteps { session.steps.removeFirst(session.steps.count - maxSteps) }
+        default:
+            break
         }
-        return sawTurn ? session : nil
     }
 
     /// The files an `apply_patch` touches, with the lines it adds and removes in each.
@@ -355,8 +366,7 @@ enum AgentTranscriptReader {
         text.hasPrefix("<") || text.hasPrefix("Caveat:")
     }
 
-    private static func object(_ line: Substring) -> [String: Any]? {
-        guard let data = line.data(using: .utf8) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    private static func object(_ line: Data) -> [String: Any]? {
+        (try? JSONSerialization.jsonObject(with: line)) as? [String: Any]
     }
 }

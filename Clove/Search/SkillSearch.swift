@@ -140,8 +140,14 @@ enum SkillSearch {
         query: String,
         userTags: [String: [String]]
     ) -> [CatalogEntry] {
+        guard !tokenize(query).isEmpty else { return catalog }
+        return scored(catalog: catalog, query: query, userTags: userTags).map(\.0)
+    }
+
+    /// Matches with their scores, best first, for mixing with other results.
+    static func scored(catalog: [CatalogEntry], query: String, userTags: [String: [String]]) -> [(CatalogEntry, Int)] {
         let tokens = tokenize(query)
-        guard !tokens.isEmpty else { return catalog }
+        guard !tokens.isEmpty else { return [] }
 
         let scored: [(CatalogEntry, Int)] = catalog.compactMap { entry in
             let tags = mergedTags(for: entry, userTags: userTags)
@@ -154,7 +160,6 @@ enum SkillSearch {
                 if lhs.1 != rhs.1 { return lhs.1 > rhs.1 }
                 return lhs.0.displayName.localizedStandardCompare(rhs.0.displayName) == .orderedAscending
             }
-            .map(\.0)
     }
 
     private static func score(entry: CatalogEntry, tags: [String], tokens: [String]) -> Int? {

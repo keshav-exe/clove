@@ -27,13 +27,13 @@ struct WorktreeRemoval: Sendable {
         }
         let keepers = worktrees.flatMap { worktree in worktree.ignoredKeepers.map { "\(worktree.name)/\($0)" } }
         if !keepers.isEmpty {
-            paragraphs.append("Ignored files that may exist nowhere else are deleted too: " + keepers.prefix(4).joined(separator: ", ") + (keepers.count > 4 ? ", and more." : "."))
+            paragraphs.append("Private files that may exist nowhere else are deleted too: " + keepers.prefix(4).joined(separator: ", ") + (keepers.count > 4 ? ", and more." : "."))
         }
         let missing = worktrees.allSatisfy(\.isMissing)
         if missing {
-            paragraphs.append("The folders are already gone; git only forgets them.")
+            paragraphs.append("The folders are already gone. This only clears them from the project's list.")
         } else {
-            paragraphs.append("Clove uses git worktree remove, so branches and their commits stay. The folders don't go to the Trash.")
+            paragraphs.append("Everything committed to a branch stays in the project. The folders are deleted right away, not moved to the Trash.")
         }
         losesWork = !losing.isEmpty
         message = paragraphs.joined(separator: "\n\n")

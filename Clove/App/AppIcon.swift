@@ -39,6 +39,9 @@ final class AppIcon {
 
     @ObservationIgnored private let flat = (light: NSImage(named: "AppIconFlat"), dark: NSImage(named: "AppIconFlatDark"))
     @ObservationIgnored private var observers: [Any] = []
+    /// Held on to because it's observed: AppKit makes a new one each time it's
+    /// asked, and crashes the app if an observed one has gone away.
+    @ObservationIgnored private let process = NSRunningApplication.current
 
     private init() {
         style = Style(rawValue: UserDefaults.standard.string(forKey: Self.key) ?? "") ?? .gradient
@@ -52,7 +55,7 @@ final class AppIcon {
         guard observers.isEmpty else { return }
         // A Dock icon set while the app has no Dock tile is dropped when it gets one, so it's set
         // again each time a window brings the tile back.
-        observers.append(NSRunningApplication.current.observe(\.activationPolicy) { _, _ in
+        observers.append(process.observe(\.activationPolicy) { _, _ in
             Task { @MainActor in AppIcon.shared.apply() }
         })
         observers.append(NSApp.observe(\.effectiveAppearance) { _, _ in

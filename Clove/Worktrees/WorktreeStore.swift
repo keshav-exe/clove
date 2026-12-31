@@ -2,7 +2,6 @@ import Foundation
 import Observation
 
 /// Every repo's worktrees, what each is safe to do with, and removing them.
-/// Safe ones start picked for cleanup; anything else is the person's call.
 @MainActor
 @Observable
 final class WorktreeStore {
@@ -17,10 +16,6 @@ final class WorktreeStore {
     var failure: ManagerFailure?
     private(set) var isRemoving = false
     private(set) var lastResult: RemovalResult?
-    /// Safe worktrees the person chose to keep.
-    var kept: Set<GitWorktree.ID> = []
-    /// Worktrees that aren't safe but the person picked anyway.
-    var added: Set<GitWorktree.ID> = []
 
     func scanIfNeeded(projectContainers: [URL]) async {
         guard repositories.value == nil, !repositories.isLoading else { return }
@@ -31,11 +26,12 @@ final class WorktreeStore {
         if repositories.value == nil {
             repositories = .loading
         }
-        let found = await WorktreeScanner.scan(projectContainers: projectContainers)
+        show(await WorktreeScanner.scan(projectContainers: projectContainers))
+    }
+
+    func show(_ found: [GitRepository]) {
         repositories = .loaded(found)
         let ids = Set(found.flatMap(\.worktrees).map(\.id))
-        kept.formIntersection(ids)
-        added.formIntersection(ids)
         if let selection, !ids.contains(selection) { self.selection = nil }
     }
 
@@ -62,26 +58,21 @@ final class WorktreeStore {
         linked.filter { verdict(for: $0).isSafe }
     }
 
-    // MARK: - Picking for cleanup
-
-    func isPicked(_ worktree: GitWorktree) -> Bool {
-        let verdict = verdict(for: worktree)
-        guard verdict.isRemovable else { return false }
-        return verdict.isSafe ? !kept.contains(worktree.id) : added.contains(worktree.id)
-    }
-
-    func togglePick(_ worktree: GitWorktree) {
-        let verdict = verdict(for: worktree)
-        guard verdict.isRemovable else { return }
-        if verdict.isSafe {
-            if kept.remove(worktree.id) == nil { kept.insert(worktree.id) }
-        } else {
-            if added.remove(worktree.id) == nil { added.insert(worktree.id) }
+    /// Everything that isn't safe: work that could be lost first, then recent
+    /// work, then the ones that can't go right now.
+    var needsAttention: [GitWorktree] {
+        func rank(_ worktree: GitWorktree) -> Int? {
+            switch verdict(for: worktree) {
+            case .safe: nil
+            case .unsaved: 0
+            case .active: 1
+            case .blocked: 2
+            }
         }
-    }
-
-    var picked: [GitWorktree] {
-        linked.filter(isPicked)
+        return linked
+            .compactMap { worktree in rank(worktree).map { ($0, worktree) } }
+            .sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1.bytes > $1.1.bytes }
+            .map(\.1)
     }
 
     // MARK: - Removing
@@ -112,8 +103,6 @@ final class WorktreeStore {
                 message: problems.joined(separator: "\n")
             )
         }
-        kept = []
-        added = []
         await scan(projectContainers: projectContainers)
     }
 

@@ -17,7 +17,7 @@ struct TagChip: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .imageScale(.small)
-                    .foregroundStyle(.tertiary)
+                    .opacity(0.7)
             }
         }
         .font(.caption)
@@ -25,10 +25,10 @@ struct TagChip: View {
         .padding(.trailing, onRemove == nil ? 8 : 4)
         .padding(.vertical, 3)
         .background(
-            isActive ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.07),
+            isActive ? Palette.accent.opacity(0.18) : Color.primary.opacity(0.07),
             in: .capsule
         )
-        .foregroundStyle(isActive ? Color.accentColor : .secondary)
+        .foregroundStyle(isActive ? Palette.accent : .secondary)
         .accessibilityElement(children: .combine)
         .contextMenu {
             if let onCopy {

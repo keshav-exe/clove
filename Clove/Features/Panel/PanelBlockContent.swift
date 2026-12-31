@@ -62,7 +62,6 @@ struct NowTab: View {
     var body: some View {
         ScrollView {
             NowBoard()
-                .padding(.top, 4)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { notch.measuredHeights[.now] = $0 }
         }
         .scrollIndicators(.never)
@@ -75,7 +74,7 @@ struct NowTab: View {
     }
 }
 
-/// The storage instrument, live, at panel width.
+/// The disk, live, at panel width.
 struct StorageBlock: View {
     @Environment(AppModel.self) private var model
     @Environment(\.closePanel) private var closePanel
@@ -83,17 +82,11 @@ struct StorageBlock: View {
     var body: some View {
         let storage = model.storage
 
-        VStack(spacing: 0) {
-            Color.clear.frame(height: 6)
-
-            StorageCard(store: storage, pinned: nil, isCompact: true, openClear: { clean in
-                openInClove(model, .storage, closePanel: closePanel) {
-                    storage.pendingClean = clean
-                }
-            })
-            .padding(.horizontal, 10)
+        StoragePanel(store: storage) { clean in
+            openInClove(model, .storage, closePanel: closePanel) { storage.pendingClean = clean }
+        } openKind: { kind in
+            openInClove(model, .storage, closePanel: closePanel) { storage.pinned = kind }
         }
-        .padding(.bottom, 10)
         .task {
             await storage.scanIfNeeded()
         }
@@ -102,37 +95,10 @@ struct StorageBlock: View {
 
 struct TrendingBlock: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.closePanel) private var closePanel
 
     var body: some View {
-        let skills = model.marketplace.feeds[.trending]?.value ?? []
-
-        VStack(spacing: 0) {
-            Color.clear.frame(height: 6)
-
-            if skills.isEmpty {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    VStack(spacing: 1) {
-                        ForEach(Array(skills.prefix(12).enumerated()), id: \.element.id) { index, skill in
-                            PanelBlockRow {
-                                openInClove(model, .discover, closePanel: closePanel) {
-                                    model.marketplace.feed = .trending
-                                    model.marketplace.selection = skill.id
-                                }
-                            } content: {
-                                DiscoverRow(skill: skill, rank: index + 1, showsChange: false, isInstalled: model.isInstalled(skill))
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 8)
-                }
-                .scrollIndicators(.never)
-            }
+        TrendingList(feed: model.marketplace.feeds[.trending] ?? .idle) {
+            Task { await model.marketplace.loadFeed(.trending, force: true) }
         }
         .task {
             await model.marketplace.loadFeed(.trending)
@@ -140,22 +106,76 @@ struct TrendingBlock: View {
     }
 }
 
-/// An empty block: what will show up here, sized to fill it.
-struct PanelBlockEmpty: View {
-    let symbol: String
-    let text: String
+struct TrendingList: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.closePanel) private var closePanel
+    let feed: Loadable<[MarketplaceSkill]>
+    let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
+        switch feed {
+        case .idle, .loading:
+            LoadingState(title: "Asking skills.sh…")
+        case .failed(let message):
+            PanelBlockEmpty(symbol: "wifi.exclamationmark", title: "Can't reach skills.sh", text: message, actionTitle: "Try Again", action: retry)
+        case .loaded(let skills) where skills.isEmpty:
+            PanelBlockEmpty(symbol: "chart.line.uptrend.xyaxis", title: "Nothing trending", text: "skills.sh has no trending skills right now.", actionTitle: "Try Again", action: retry)
+        case .loaded(let skills):
+            ScrollView {
+                VStack(spacing: 1) {
+                    ForEach(Array(skills.prefix(12).enumerated()), id: \.element.id) { index, skill in
+                        PanelBlockRow {
+                            openInClove(model, .discover, closePanel: closePanel) {
+                                model.marketplace.feed = .trending
+                                model.marketplace.selection = skill.id
+                            }
+                        } content: {
+                            DiscoverRow(skill: skill, rank: index + 1, showsChange: false, isInstalled: model.isInstalled(skill))
+                        }
+                    }
+                }
+                // The rows' own padding reaches past their text, which keeps the island's edges.
+                .padding(EdgeInsets(top: -6, leading: -10, bottom: -6, trailing: -10))
+                .islandPadding()
+            }
+            .scrollIndicators(.never)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
+        }
+    }
+}
+
+/// A tab with nothing to list: what goes here, and the way to get some.
+struct PanelBlockEmpty: View {
+    let symbol: String
+    let title: String
+    let text: String
+    let actionTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
             Image(systemName: symbol)
                 .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
+                .frame(height: 28)
+                .accessibilityHidden(true)
+            Text(title)
+                .display(14)
+                .lineLimit(1)
+                .padding(.top, 10)
             Text(text)
-                .font(.system(size: 12))
+                .prose(12)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 240)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 270)
+                .padding(.top, 4)
+            Button(actionTitle, action: action)
+                .buttonStyle(NotchPillButtonStyle(isProminent: true))
+                .padding(.top, 14)
         }
+        .islandPadding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

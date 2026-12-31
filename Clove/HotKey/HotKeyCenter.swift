@@ -2,25 +2,30 @@ import Carbon
 import Foundation
 
 final class HotKeyCenter: @unchecked Sendable {
-    var handler: (@MainActor () -> Void)?
+    enum Key: UInt32, CaseIterable, Sendable {
+        case panel = 1
+        case search = 2
+    }
 
-    private var hotKeyRef: EventHotKeyRef?
+    var handler: (@MainActor (Key) -> Void)?
+
+    private var hotKeyRefs: [Key: EventHotKeyRef] = [:]
     private var handlerRef: EventHandlerRef?
 
     deinit {
-        unregister()
+        Key.allCases.forEach(unregister)
         if let handlerRef {
             RemoveEventHandler(handlerRef)
         }
     }
 
     @discardableResult
-    func register(_ chord: KeyChord) -> Bool {
-        unregister()
+    func register(_ chord: KeyChord, for key: Key) -> Bool {
+        unregister(key)
         installHandlerIfNeeded()
 
         var ref: EventHotKeyRef?
-        let hotKeyID = EventHotKeyID(signature: 0x434C5645, id: 1)
+        let hotKeyID = EventHotKeyID(signature: 0x434C5645, id: key.rawValue)
         let status = RegisterEventHotKey(
             chord.keyCode,
             chord.modifiers.carbonFlags,
@@ -30,20 +35,19 @@ final class HotKeyCenter: @unchecked Sendable {
             &ref
         )
         guard status == noErr else { return false }
-        hotKeyRef = ref
+        hotKeyRefs[key] = ref
         return true
     }
 
-    func unregister() {
-        if let hotKeyRef {
-            UnregisterEventHotKey(hotKeyRef)
-            self.hotKeyRef = nil
+    func unregister(_ key: Key) {
+        if let ref = hotKeyRefs.removeValue(forKey: key) {
+            UnregisterEventHotKey(ref)
         }
     }
 
-    fileprivate func pressed() {
+    fileprivate func pressed(_ key: Key) {
         Task { @MainActor in
-            self.handler?()
+            self.handler?(key)
         }
     }
 
@@ -70,10 +74,16 @@ final class HotKeyCenter: @unchecked Sendable {
 
 private func cloveHotKeyHandler(
     _: EventHandlerCallRef?,
-    _: EventRef?,
+    event: EventRef?,
     userData: UnsafeMutableRawPointer?
 ) -> OSStatus {
     guard let userData else { return noErr }
-    Unmanaged<HotKeyCenter>.fromOpaque(userData).takeUnretainedValue().pressed()
+    var id = EventHotKeyID()
+    let status = GetEventParameter(
+        event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+        nil, MemoryLayout<EventHotKeyID>.size, nil, &id
+    )
+    guard status == noErr, let key = HotKeyCenter.Key(rawValue: id.id) else { return noErr }
+    Unmanaged<HotKeyCenter>.fromOpaque(userData).takeUnretainedValue().pressed(key)
     return noErr
 }

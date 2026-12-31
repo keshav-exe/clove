@@ -26,8 +26,7 @@ struct SkillEditorView: View {
                     SkillEditorPanes(editor: editor)
                 }
             } else {
-                ProgressView()
-                    .controlSize(.small)
+                LoadingState(title: "Opening the skill…")
             }
         }
         .frame(minWidth: 620, minHeight: 460)

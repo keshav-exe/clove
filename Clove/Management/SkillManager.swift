@@ -219,15 +219,6 @@ final class SkillManager {
     }
 
     /// Moves one agent file, like a command or rule, to the Trash.
-    func trash(_ file: URL) async {
-        do {
-            try FileManager.default.trashItem(at: file, resultingItemURL: nil)
-            await filesChanged()
-        } catch {
-            failure = ManagerFailure(title: "Couldn't move \(file.lastPathComponent) to the Trash", error: error)
-        }
-    }
-
     /// Moves several files to the Trash with one rescan, returning what moved for undo.
     func trash(_ files: [URL]) async -> TrashReceipt? {
         var receipt = TrashReceipt()

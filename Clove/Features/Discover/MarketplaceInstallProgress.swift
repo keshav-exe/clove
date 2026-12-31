@@ -5,8 +5,7 @@ struct MarketplaceInstallProgress: View {
 
     var body: some View {
         HStack(spacing: Metrics.spacingS) {
-            ProgressView()
-                .controlSize(.small)
+            Loader()
             Text(title)
                 .foregroundStyle(.secondary)
         }

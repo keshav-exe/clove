@@ -5,45 +5,22 @@ struct RunningRow: View {
     let isStopping: Bool
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Metrics.spacingS) {
-            Circle()
-                .fill(isStopping ? Color.orange : Palette.mint)
-                .frame(width: 7, height: 7)
+        HStack(spacing: Metrics.spacingM) {
+            Image(systemName: process.kind.symbolName)
+                .font(.system(size: 12))
+                .foregroundStyle(isStopping ? Palette.Vivid.orange : Palette.mint)
+                .frame(width: 22)
                 .accessibilityLabel(isStopping ? "Stopping" : "Running")
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Metrics.spacingXS) {
-                    Text(process.name)
-                        .font(.body.weight(.medium))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if !process.ports.isEmpty {
-                        Text(process.ports.map { ":\($0)" }.joined(separator: " "))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            Text(process.name).prose(13, .medium).foregroundStyle(Palette.ink).lineLimit(1)
+            if let project = process.folder?.lastPathComponent ?? process.owner?.name ?? process.startedBy {
+                Text(project).prose(12).foregroundStyle(Palette.inkSecondary).lineLimit(1)
             }
+            Spacer(minLength: 0)
+            if !process.ports.isEmpty {
+                Text(process.ports.map { ":\($0)" }.joined(separator: " "))
+                    .prose(12).monospacedDigit().foregroundStyle(Palette.inkSecondary)
+            }
+            RowValue(text: process.memoryBytes.formatted(.byteCount(style: .memory)), width: 76)
         }
-        .padding(.vertical, 3)
-    }
-
-    private var subtitle: String {
-        var parts: [String] = []
-        if let owner = process.owner, process.kind == .appPort {
-            parts.append(owner.isSystem ? "macOS · \(owner.name)" : owner.name)
-        } else if let folder = process.folder {
-            parts.append(folder.lastPathComponent)
-        }
-        if let startedBy = process.startedBy, startedBy != process.name {
-            parts.append("from \(startedBy)")
-        }
-        parts.append(process.startedAt.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))
-        parts.append(process.memoryBytes.formatted(.byteCount(style: .memory)))
-        return parts.joined(separator: " · ")
     }
 }

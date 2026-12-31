@@ -111,7 +111,7 @@ final class NotchLiveMonitor {
         while !Task.isCancelled {
             if model.settings.notchServerMoments || notch.isExpanded {
                 let stopping = model.running.stopping
-                await model.running.refresh(known: model.knownServers)
+                await model.running.refresh(known: model.knownServers, includesActivity: notch.isExpanded)
                 guard !Task.isCancelled else { return }
                 compareServers(stoppedByYou: stopping)
             }

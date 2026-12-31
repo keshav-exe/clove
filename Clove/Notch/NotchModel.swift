@@ -106,8 +106,11 @@ final class NotchModel {
     static let panelWidth: CGFloat = 440
     static let momentWidth: CGFloat = 400
     static let shoulder: CGFloat = 10
-    /// The tallest a tab gets; Now fits its content up to this.
+    /// The height of a tab that fills the island.
     static let contentHeight: CGFloat = 380
+    /// The tallest a tab that fits its content gets: Now with three agents, a
+    /// server and something playing still shows its quick actions.
+    static let fittedHeight: CGFloat = 440
 
     var notchSize: CGSize {
         geometry?.size ?? CGSize(width: 190, height: 32)
@@ -160,7 +163,7 @@ final class NotchModel {
             let tall = moment?.session != nil
             body = CGSize(width: max(Self.momentWidth, notch.width + 120), height: notch.height + (tall ? 62 : 58))
         case .open:
-            let content = tab.fitsContent ? min(max(measuredHeights[tab] ?? 160, 72), Self.contentHeight) : Self.contentHeight
+            let content = tab.fitsContent ? min(max(measuredHeights[tab] ?? 160, 72), Self.fittedHeight) : Self.contentHeight
             body = CGSize(width: Self.panelWidth, height: notch.height + content)
         }
         return CGSize(width: body.width + shoulderRadius * 2, height: body.height)

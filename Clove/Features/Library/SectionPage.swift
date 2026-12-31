@@ -16,6 +16,18 @@ struct SectionPage: View {
             CleanupSummary()
         case .storage:
             StoragePage()
+        case .clean:
+            CleanPage()
+        case .apps:
+            @Bindable var care = model.macCare
+            AppsPage()
+                .inspected(isPresented: presence($care.appSelection)) { AppDetail() }
+        case .optimize:
+            OptimizePage()
+        case .health:
+            HealthPage()
+        case .explorer:
+            ExplorerPage()
         case .library:
             LibraryList()
                 .inspected(isPresented: presence($model.librarySelection)) { LibraryDetail() }
@@ -23,20 +35,6 @@ struct SectionPage: View {
             @Bindable var store = model.marketplace
             DiscoverList()
                 .inspected(isPresented: presence($store.selection)) { DiscoverDetail() }
-        case .resources(let kind):
-            ResourceList(kind: kind)
-                .inspected(isPresented: presence($model.resourceSelection)) { ResourceDetailColumn() }
-        case .secrets:
-            @Bindable var secrets = model.secrets
-            SecretsList()
-                .inspected(isPresented: Binding {
-                    secrets.selection != nil || (secrets.isShowingFindings && !secrets.findings.isEmpty)
-                } set: { isShowing in
-                    if !isShowing {
-                        secrets.selection = nil
-                        secrets.isShowingFindings = false
-                    }
-                }) { SecretDetail() }
         case .worktrees:
             @Bindable var worktrees = model.worktrees
             WorktreesPage()

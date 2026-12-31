@@ -10,13 +10,12 @@ struct WorktreeDetail: View {
             if let worktree = store.selected {
                 WorktreeDetailView(
                     worktree: worktree,
-                    verdict: worktree.isMain ? .blocked(.main) : store.verdict(for: worktree),
-                    defaultBranch: store.repository(of: worktree)?.defaultBranch
+                    verdict: store.verdict(for: worktree)
                 )
             } else {
                 CalmEmptyState(
                     title: "Pick a worktree",
-                    message: "You'll see its branch, what's uncommitted, who's working in it, and whether it's safe to remove."
+                    message: "You'll see what's in it, who's using it, and whether it's safe to remove."
                 ) {
                     WorktreesArt()
                 }
@@ -38,7 +37,6 @@ struct WorktreeDetailView: View {
     @Environment(AppModel.self) private var model
     let worktree: GitWorktree
     let verdict: WorktreeVerdict
-    let defaultBranch: String?
 
     @State private var isConfirming = false
 
@@ -49,19 +47,20 @@ struct WorktreeDetailView: View {
                     Text(worktree.name)
                         .font(.title2.weight(.semibold))
                         .textSelection(.enabled)
-                    WorktreeStatusMark(verdict: verdict)
+                    Label(verdict.isSafe ? "Safe to remove" : verdict.title, systemImage: verdict.symbolName)
+                        .prose(12, .medium)
+                        .foregroundStyle(verdict.tint)
+                    Text(verdict.explanation)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-
-                Text(verdict.explanation)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 SkillDetailSection(title: "Details") {
                     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Metrics.spacingL, verticalSpacing: Metrics.spacingS) {
-                        row("Branch", worktree.branch ?? "None (detached at \(worktree.head.prefix(7)))", code: true)
-                        if let defaultBranch, !worktree.isMain {
-                            row("Against \(defaultBranch)", standing)
+                        row("Project", worktree.projectName)
+                        if let subject = worktree.lastCommitSubject {
+                            row("Latest work", subject)
                         }
                         if let date = worktree.lastCommit {
                             row("Last commit", date.formatted(.relative(presentation: .named)))
@@ -89,17 +88,8 @@ struct WorktreeDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if let subject = worktree.lastCommitSubject {
-                    SkillDetailSection(title: "Latest commit") {
-                        Text(subject)
-                            .font(.callout)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
                 if !worktree.changes.isEmpty {
-                    SkillDetailSection(title: "Uncommitted") {
+                    SkillDetailSection(title: "Unsaved changes") {
                         VStack(alignment: .leading, spacing: 3) {
                             ForEach(worktree.changes.modified.prefix(12), id: \.self) { path in
                                 fileLine(path, symbol: "pencil", tint: Palette.Vivid.orange)
@@ -118,12 +108,12 @@ struct WorktreeDetailView: View {
                 }
 
                 if !worktree.ignoredKeepers.isEmpty {
-                    SkillDetailSection(title: "Ignored, only here") {
+                    SkillDetailSection(title: "Private files") {
                         VStack(alignment: .leading, spacing: 3) {
                             ForEach(worktree.ignoredKeepers, id: \.self) { path in
                                 fileLine(path, symbol: "key", tint: Palette.inkSecondary)
                             }
-                            Text("Git ignores these, so removing the worktree deletes them with nothing to restore from.")
+                            Text("These aren't saved in the project. Removing the worktree deletes them for good.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -148,28 +138,20 @@ struct WorktreeDetailView: View {
                     }
                     .help("Open a Terminal window in this folder")
                 }
-                if !worktree.isMain {
-                    Button("Remove…", systemImage: "trash") { isConfirming = true }
-                        .disabled(!verdict.isRemovable || model.worktrees.isRemoving)
-                        .help(verdict.isRemovable ? "Remove with git worktree remove" : verdict.title)
-                }
+                Button("Remove…", systemImage: "trash") { isConfirming = true }
+                    .disabled(!verdict.isRemovable || model.worktrees.isRemoving)
+                    .help(verdict.isRemovable ? "Remove this worktree" : verdict.title)
             }
         }
         .worktreeRemovalConfirmation(isPresented: $isConfirming, worktrees: [worktree])
     }
 
-    private var standing: String {
-        if worktree.isMerged { return worktree.ahead == 0 ? "Nothing new, \(worktree.behind) behind" : "Merged" }
-        return "\(worktree.ahead) ahead, \(worktree.behind) behind"
-    }
-
-    private func row(_ label: String, _ value: String, code: Bool = false) -> some View {
+    private func row(_ label: String, _ value: String) -> some View {
         GridRow {
             Text(label)
                 .foregroundStyle(.secondary)
                 .gridColumnAlignment(.trailing)
             Text(value)
-                .font(code ? .callout.monospaced() : .callout)
                 .textSelection(.enabled)
                 .lineLimit(3)
                 .truncationMode(.middle)

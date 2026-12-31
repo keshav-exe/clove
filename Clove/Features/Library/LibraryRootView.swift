@@ -2,7 +2,6 @@ import SwiftUI
 
 struct LibraryRootView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     @State private var whatsNewRelease: WhatsNewRelease?
 
     var body: some View {
@@ -18,14 +17,6 @@ struct LibraryRootView: View {
         .animation(.smooth(duration: 0.4), value: isReady)
         .frame(minWidth: Metrics.windowMinWidth, minHeight: Metrics.windowMinHeight)
         .background(LibraryWindowAccessor())
-        .onAppear {
-            WindowBridge.shared.openLibraryWindow = {
-                openWindow(id: CloveWindowID.library)
-            }
-            LibraryWindowTracker.shared.registerOpenWindow {
-                openWindow(id: CloveWindowID.library)
-            }
-        }
     }
 
     /// Setup is done. Until then the window shows the guide.
@@ -59,6 +50,8 @@ struct LibraryRootView: View {
             LibrarySidebar()
         } detail: {
             SectionPage()
+                // Each page names itself.
+                .toolbar(removing: .title)
                 .frame(minWidth: Metrics.pageMinWidth, maxWidth: .infinity, maxHeight: .infinity)
                 .background(Palette.background)
         }

@@ -1,146 +1,177 @@
 import SwiftUI
 
-/// What's happening right now: agents at work, servers up, and a line for
-/// everything else running. The island's Now tab.
 struct NowBoard: View {
     @Environment(AppModel.self) private var model
     @Environment(NotchModel.self) private var notch
-    @Environment(\.closePanel) private var closePanel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// What the sections draw from, gathered once per redraw.
-    private struct Snapshot {
-        var sessions: [AgentSession]
-        var servers: [RunningProcess]
-        var appPorts: [AppPortGroup]
-        var busy: [AppActivity]
-        var mcp: Int
-        var containers: Int
-    }
-
-    private var snapshot: Snapshot {
-        let settings = model.settings
-        return Snapshot(
-            sessions: Array(notch.agents.sessions.prefix(3)),
-            servers: model.running.items(of: .devServer).filter(settings.showsInNow),
-            appPorts: AppPortGroup.groups(model.running.items(of: .appPort).filter(settings.showsInNow)),
-            busy: Array(model.running.activity.filter { $0.cpu >= Self.busyPercent && !$0.isClove }.prefix(3)),
-            mcp: model.running.items(of: .mcpServer).count,
-            containers: model.containers.running.count
-        )
-    }
-
-    private func hasContent(_ section: NowSection, _ data: Snapshot) -> Bool {
-        switch section {
-        case .agents: !data.sessions.isEmpty
-        case .ports: !data.servers.isEmpty || !data.appPorts.isEmpty
-        case .limits: UsageLimitsCard.isShown(model)
-        case .busy: !data.busy.isEmpty
-        case .elsewhere: data.mcp + data.containers > 0
-        }
-    }
 
     var body: some View {
-        let data = snapshot
-        let visible = model.settings.nowSections.filter { hasContent($0, data) }
-        let spring: Animation? = reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.1)
-
-        VStack(spacing: 0) {
-            if visible.isEmpty {
-                empty
-            } else {
-                sections(visible, data)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-        .animation(spring, value: data.sessions.map(\.id))
-        .animation(spring, value: data.servers.map(\.id))
-        .animation(spring, value: data.appPorts.map(\.id))
-        .animation(spring, value: model.settings.nowSections)
-    }
-
-    private func sections(_ visible: [NowSection], _ data: Snapshot) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(visible) { section in
-                sectionView(section, data)
-                    .contextMenu { SectionMenu(section: section) }
-                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace))
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 12)
-    }
-
-    @ViewBuilder
-    private func sectionView(_ section: NowSection, _ data: Snapshot) -> some View {
-        switch section {
-        case .agents:
-            VStack(spacing: 10) {
-                ForEach(data.sessions) { AgentCard(session: $0) }
-            }
-        case .ports:
-            ServerList(servers: Array(data.servers.prefix(6)), appPorts: Array(data.appPorts.prefix(max(2, 6 - data.servers.count))))
-        case .limits:
-            UsageLimitsCard()
-        case .busy:
-            BusyLine(groups: data.busy)
-        case .elsewhere:
-            elsewhere(mcp: data.mcp, containers: data.containers)
+        let settings = model.settings
+        let sections = settings.boardSections
+        let showsPorts = sections.contains(.ports)
+        // The process scanner also publishes when only CPU times changed.
+        // Compare just the rows the board displays before rebuilding its UI.
+        NowContent(
+            sections: sections,
+            sessions: Array(notch.agents.sessions.prefix(3)),
+            ports: NowPorts(
+                servers: showsPorts ? model.running.items(of: .devServer).filter(settings.showsInNow) : [],
+                appPorts: showsPorts ? AppPortGroup.groups(model.running.items(of: .appPort).filter(settings.showsInNow)) : []
+            ),
+            mcp: sections.contains(.elsewhere) ? model.running.items(of: .mcpServer).count : 0,
+            containers: sections.contains(.elsewhere) ? model.containers.running.count : 0,
+            playing: sections.contains(.playing) ? NowPlayingStore.shared.track : nil,
+            shortcuts: settings.boardShortcuts,
+            showsLimits: sections.contains(.limits) && settings.showsUsageLimits && UsageLimitsCard.isShown(model)
+        )
+        .equatable()
+        .task(id: sections.contains(.playing)) {
+            if sections.contains(.playing) { await NowPlayingStore.shared.watch() }
         }
     }
+}
 
-    /// Half a core, kept up: enough to warm a Mac, and worth a line.
-    static let busyPercent: Double = 50
+private struct NowContent: View, Equatable {
+    let sections: [NowSection]
+    let sessions: [AgentSession]
+    let ports: NowPorts
+    let mcp: Int
+    let containers: Int
+    let playing: NowPlayingTrack?
+    let shortcuts: [CareShortcut]
+    let showsLimits: Bool
 
-    private var empty: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "moon.zzz")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 34, height: 34)
-                .background(Color.primary.opacity(0.07), in: .circle)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("All quiet")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Agents at work, servers and the apps holding ports, and anything working your Mac hard show up here.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    var body: some View {
+        let visible = sections.filter { section in
+            switch section {
+            case .agents: !sessions.isEmpty
+            case .ports: !ports.servers.isEmpty || !ports.appPorts.isEmpty
+            case .limits: showsLimits
+            case .elsewhere: mcp + containers > 0
+            case .playing: playing != nil
+            case .vitals, .busy: true
+            case .shortcuts: !shortcuts.isEmpty
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 16)
-    }
-
-    /// MCP servers and containers: worth a count, not a row each.
-    @ViewBuilder
-    private func elsewhere(mcp: Int, containers: Int) -> some View {
-        if mcp + containers > 0 {
-            Button {
-                openInClove(model, .running, closePanel: closePanel)
-            } label: {
-                HStack(spacing: 6) {
-                    if mcp > 0 {
-                        Label("\(mcp) MCP server\(mcp == 1 ? "" : "s")", systemImage: "server.rack")
-                    }
-                    if containers > 0 {
-                        Label("\(containers) container\(containers == 1 ? "" : "s")", systemImage: "shippingbox")
-                    }
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+        NowStack(sections: visible) { section in
+            Group {
+                switch section {
+                case .agents: AgentRows(sessions: sessions)
+                case .ports: ServerList(servers: ports.servers, appPorts: ports.appPorts, restingRows: ServerList.restingRows(agents: sessions.count + (playing == nil ? 0 : 1)))
+                case .limits: UsageLimitsCard()
+                case .playing: if let playing { NowPlayingRow(track: playing) }
+                case .busy: LiveTopApps()
+                case .elsewhere: RunningCounts(mcp: mcp, containers: containers)
+                case .vitals: LiveMeters()
+                case .shortcuts: ShortcutStrip(shortcuts: shortcuts)
                 }
-                .labelStyle(NowCompactLabelStyle())
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .help("Show everything running in Activity")
+            .contextMenu { SectionMenu(section: section) }
         }
+    }
+}
+
+/// One inset and one rhythm for live data and the layout preview. The
+/// separately configurable activity rows share a section when adjacent.
+struct NowStack<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let sections: [NowSection]
+    @ViewBuilder let content: (NowSection) -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if sections.isEmpty {
+                Label("All quiet", systemImage: "moon.zzz")
+                    .prose(13, .medium)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+            }
+            ForEach(sections) { section in
+                VStack(spacing: 0) {
+                    if let index = sections.firstIndex(of: section), index > 0 {
+                        let previous = sections[index - 1]
+                        if section == .busy && previous == .vitals || section == .vitals && previous == .busy {
+                            Color.clear.frame(height: Metrics.islandGap)
+                        } else {
+                            IslandHairline().padding(.vertical, Metrics.islandGap)
+                        }
+                    }
+                    content(section)
+                }
+            }
+        }
+        .islandPadding()
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: sections)
+    }
+}
+
+/// The one line that separates things in the island.
+struct IslandHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(.primary.opacity(0.15))
+            .frame(height: 0.5)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// The same edges on every tab. Content brings no padding of its own, so
+    /// its ink is what lines up.
+    func islandPadding() -> some View {
+        padding(EdgeInsets(top: Metrics.islandGap, leading: Metrics.islandInset, bottom: Metrics.islandInset, trailing: Metrics.islandInset))
+    }
+
+    /// A row's hover fill and hit area reach past its content, into the space
+    /// around it, so they never move the content off the island's inset.
+    func islandFill(_ opacity: Double) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(.primary.opacity(opacity))
+                .padding(.horizontal, -8)
+                .padding(.vertical, -4)
+        }
+        .contentShape(Rectangle().inset(by: -4))
+    }
+}
+
+struct NowButtonStyle: ButtonStyle {
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .islandFill(configuration.isPressed ? 0.12 : hovered ? 0.065 : 0)
+            .onHover { hovered = $0 }
+    }
+}
+
+private struct RunningCounts: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.closePanel) private var closePanel
+    let mcp: Int
+    let containers: Int
+
+    var body: some View {
+        Button {
+            openInClove(model, .running, closePanel: closePanel)
+        } label: {
+            HStack(spacing: 6) {
+                if mcp > 0 {
+                    Label("\(mcp) MCP server\(mcp == 1 ? "" : "s")", systemImage: "server.rack")
+                }
+                if containers > 0 {
+                    Label("\(containers) container\(containers == 1 ? "" : "s")", systemImage: "shippingbox")
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+            }
+            .labelStyle(NowCompactLabelStyle())
+            .prose(11.5, .medium)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .frame(height: 16)
+        }
+        .buttonStyle(NowButtonStyle())
+        .help("Show everything running in Activity")
     }
 }
 
@@ -157,23 +188,24 @@ private struct NowCompactLabelStyle: LabelStyle {
 /// Right-click a section: hide it, or move it up or down the board.
 private struct SectionMenu: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let section: NowSection
 
     var body: some View {
         let settings = model.settings
-        let index = settings.nowSections.firstIndex(of: section) ?? 0
+        let index = settings.boardSections.firstIndex(of: section) ?? 0
         if index > 0 {
             Button("Move \(section.title) Up", systemImage: "arrow.up") {
-                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { settings.moveSection(section, by: -1) }
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) { settings.moveSection(section, by: -1) }
             }
         }
-        if index < settings.nowSections.count - 1 {
+        if index < settings.boardSections.count - 1 {
             Button("Move \(section.title) Down", systemImage: "arrow.down") {
-                withAnimation(.spring(duration: 0.35, bounce: 0.15)) { settings.moveSection(section, by: 1) }
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) { settings.moveSection(section, by: 1) }
             }
         }
         Button("Hide \(section.title)", systemImage: "eye.slash") {
-            withAnimation(.spring(duration: 0.35, bounce: 0.15)) { settings.setSection(section, shown: false) }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) { settings.setSection(section, shown: false) }
         }
         Divider()
         Button("Customize Now…", systemImage: "slider.horizontal.3") {
@@ -185,300 +217,145 @@ private struct SectionMenu: View {
 
 // MARK: - Agent
 
-/// One conversation: who, where, what it's doing, and the file it's changing.
-private struct AgentCard: View {
+struct AgentRows: View {
+    let sessions: [AgentSession]
+
+    var body: some View {
+        VStack(spacing: Metrics.islandGap) {
+            ForEach(sessions) { session in
+                AgentRow(session: session)
+            }
+        }
+    }
+}
+
+/// A conversation stays two lines tall through thinking, edits and completion.
+private struct AgentRow: View {
     @Environment(\.closePanel) private var closePanel
     let session: AgentSession
-    @State private var isHovered = false
-
-    var body: some View {
-        let isWorking = session.state == .working
-        VStack(alignment: .leading, spacing: 10) {
-            header
-            if isWorking {
-                steps
-                    .transition(.opacity)
-            } else if let summary = session.summary {
-                Text(summary)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.smooth(duration: 0.3), value: session.steps.map(\.id))
-        .animation(.smooth(duration: 0.35), value: session.state)
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, isWorking ? 14 : 12)
-        .notchCard(isHovered: isHovered, breathing: isWorking ? session.glowColors : nil)
-        .contentShape(.rect(cornerRadius: 18))
-        .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: isHovered)
-        .onTapGesture {
-            closePanel()
-            AgentReveal.show(session)
-        }
-        .help("Open this conversation in \(session.host?.name ?? "its app")")
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(session.agent.title) in \(session.project), \(session.statusText)")
-        .accessibilityHint("Opens the conversation in \(session.host?.name ?? "its app")")
-        .accessibilityAddTraits(.isButton)
-    }
-
-    /// The app it's in, the conversation, and its state on the right. On
-    /// hover the state gives way to where a click goes.
-    private var header: some View {
-        HStack(spacing: 10) {
-            AgentAppIcon(session: session, size: 28)
-            VStack(alignment: .leading, spacing: 1) {
-                // Named conversations read better than two cards both saying the folder.
-                Text(session.title ?? session.project)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                Text([who, session.title == nil ? nil : session.project].compactMap(\.self).joined(separator: " · "))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            StateChip(session: session, showsOpen: isHovered)
-        }
-    }
-
-    /// "Claude in T3 Code" says both the model's maker and where to find it.
-    private var who: String {
-        guard let host = session.host, !host.name.localizedCaseInsensitiveContains(session.agent.title) else { return session.agent.title }
-        return "\(session.agent.title) in \(host.name)"
-    }
-
-    /// The step under way, the one before it, and the file being changed.
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            let recent = session.steps.suffix(2)
-            let jobs = session.backgroundJobs.count
-            if recent.isEmpty, jobs == 0 {
-                StepRow(symbol: "ellipsis", text: "Thinking", isCurrent: true)
-            }
-            ForEach(Array(recent)) { step in
-                StepRow(
-                    symbol: step.isDone ? "checkmark" : "arrow.right",
-                    text: [step.verb, step.target].compactMap(\.self).joined(separator: " "),
-                    isCurrent: !step.isDone
-                )
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
-            }
-            if jobs > 0, session.currentStep == nil {
-                StepRow(symbol: "hourglass", text: "Waiting on \(jobs) background task\(jobs == 1 ? "" : "s")", isCurrent: true)
-                    .transition(.opacity)
-            }
-            if let change = session.change {
-                ChangeLine(change: change)
-                    .id(change.name)
-                    .transition(.opacity)
-                    .padding(.top, 2)
-            }
-        }
-        .padding(.leading, 38)
-    }
-}
-
-/// Working, done, or stopped, as a small capsule: a breathing dot in the
-/// app's colour while it works. On hover it says where a click goes.
-private struct StateChip: View {
-    let session: AgentSession
-    let showsOpen: Bool
-
-    var body: some View {
-        HStack(spacing: 5) {
-            if showsOpen {
-                Text("Open")
-                Image(systemName: "arrow.up.forward")
-                    .font(.system(size: 8.5, weight: .bold))
-            } else {
-                switch session.state {
-                case .working:
-                    BreathingDot(color: session.glowColors.first ?? Palette.mint)
-                    Text("Working")
-                case .finished:
-                    Circle().fill(Palette.mint).frame(width: 6, height: 6)
-                    Text(Self.ago(session.updatedAt))
-                case .interrupted:
-                    Circle().fill(Palette.Vivid.yellow).frame(width: 6, height: 6)
-                    Text("Stopped")
-                }
-            }
-        }
-        .font(.system(size: 10.5, weight: .semibold))
-        .foregroundStyle(showsOpen ? .primary : .secondary)
-        .padding(.horizontal, 8)
-        .frame(height: 22)
-        .background(Color.primary.opacity(showsOpen ? 0.12 : 0.06), in: .capsule)
-        .contentTransition(.opacity)
-        .animation(.easeOut(duration: 0.15), value: showsOpen)
-    }
-
-    /// "Done", "Done 4m", "Done 2h".
-    static func ago(_ date: Date) -> String {
-        let minutes = Int(Date.now.timeIntervalSince(date) / 60)
-        if minutes < 1 { return "Done" }
-        if minutes < 60 { return "Done \(minutes)m" }
-        return "Done \(minutes / 60)h"
-    }
-}
-
-/// A dot that slowly swells and fades, in time with the card's glow.
-struct BreathingDot: View {
-    let color: Color
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isFull = false
-
-    var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 6, height: 6)
-            .scaleEffect(isFull || reduceMotion ? 1 : 0.65)
-            .opacity(isFull || reduceMotion ? 1 : 0.5)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 2.7).repeatForever(autoreverses: true)) { isFull = true }
-            }
-    }
-}
-
-/// The file being changed this turn, in one quiet line.
-private struct ChangeLine: View {
-    let change: AgentSession.FileChange
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "doc.text")
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(.tertiary)
-                .frame(width: 12)
-            Text(change.name)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            if change.added > 0 || change.removed == 0 {
-                Text("+\(change.added)").foregroundStyle(Palette.mint)
-            }
-            if change.removed > 0 {
-                Text("−\(change.removed)").foregroundStyle(Palette.Vivid.red)
-            }
-        }
-        .font(.system(size: 11, weight: .semibold).monospacedDigit())
-        .contentTransition(.numericText())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(change.name), \(change.added) lines added, \(change.removed) removed")
-    }
-}
-
-private struct StepRow: View {
-    let symbol: String
-    let text: String
-    let isCurrent: Bool
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 8.5, weight: .bold))
-                .foregroundStyle(isCurrent ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                .frame(width: 12)
-            Text(text)
-                .font(.system(size: 11.5, weight: isCurrent ? .medium : .regular))
-                .foregroundStyle(isCurrent ? .primary : .secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-    }
-}
-
-/// A small dot that breathes while an agent works: enough to say "busy"
-/// without drawing the eye.
-struct WorkingPulse: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isBright = false
-
-    var body: some View {
-        Circle()
-            .fill(Color.primary)
-            .frame(width: 6, height: 6)
-            .opacity(isBright || reduceMotion ? 0.9 : 0.3)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-                    isBright = true
-                }
-            }
-            .accessibilityHidden(true)
-    }
-}
-
-// MARK: - Busy
-
-/// The apps working the Mac hardest right now, when any are: the usual reason
-/// a laptop gets warm.
-private struct BusyLine: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.closePanel) private var closePanel
-    let groups: [AppActivity]
-    @State private var isHovered = false
 
     var body: some View {
         Button {
-            openInClove(model, .running, closePanel: closePanel)
+            closePanel()
+            AgentReveal.show(session)
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "flame")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.Vivid.orange)
-                    .frame(width: 12)
-                Text(groups.map { "\($0.name) \(MacStatusTile.cpu($0.cpu))" }.joined(separator: " · "))
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: 6)
-                Text("Busy")
-                    .font(.system(size: 11.5))
+            HStack(spacing: 10) {
+                AgentAppIcon(session: session, size: 30)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(session.title ?? session.project).display(13)
+                    HStack(spacing: 5) {
+                        Text(detail)
+                            .truncationMode(.middle)
+                        if let change = session.change, session.state == .working {
+                            if change.added > 0 {
+                                Text("+\(change.added)").foregroundStyle(Palette.mint).fixedSize()
+                            }
+                            if change.removed > 0 {
+                                Text("−\(change.removed)").foregroundStyle(Palette.Vivid.red).fixedSize()
+                            }
+                        }
+                    }
+                    .prose(11.5)
                     .foregroundStyle(.secondary)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(session.state == .interrupted ? Palette.Vivid.yellow : Palette.mint)
+                        .frame(width: 6, height: 6)
+                    Text(status)
+                }
+                .prose(11, .medium)
+                .foregroundStyle(.secondary)
+                .fixedSize()
             }
-            .padding(.horizontal, 10)
+            .lineLimit(1)
+            .monospacedDigit()
             .frame(height: 34)
-            .notchCard(radius: 10, isHovered: isHovered)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: isHovered)
-        .help("See what's using your Mac in Activity")
-        .accessibilityLabel("Busy: " + groups.map { "\($0.name), \(MacStatusTile.cpu($0.cpu)) processor" }.joined(separator: "; "))
+        .buttonStyle(NowButtonStyle())
+        .help("Open \(session.title ?? session.project) in \(session.host?.name ?? session.agent.title)\n\(detail)")
+        .accessibilityLabel([session.agent.title, session.title, detail, status].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityHint("Opens the conversation in \(session.host?.name ?? "its app")")
+    }
+
+    private var status: String {
+        switch session.state {
+        case .working: session.awaitsBackground ? "Waiting" : "Working"
+        case .finished: session.asksQuestion ? "Question" : "Done"
+        case .interrupted: "Stopped"
+        }
+    }
+
+    private var detail: String {
+        let work: String
+        if session.state != .working {
+            work = session.failure ?? session.summary ?? session.statusText
+        } else if session.currentStep == nil, !session.backgroundJobs.isEmpty {
+            let count = session.backgroundJobs.count
+            work = "\(count) background task\(count == 1 ? "" : "s")"
+        } else {
+            work = session.statusText
+        }
+        var parts = [session.title == nil ? session.agent.title : session.project, work]
+        if let change = session.change, session.state == .working, !work.contains(change.name) {
+            parts.append(change.name)
+        }
+        return parts.joined(separator: " · ")
     }
 }
 
 // MARK: - Servers
 
-private struct ServerList: View {
+/// A scan recalculates memory and start time even when the ports are
+/// unchanged. Neither value appears here or participates in a row action.
+struct NowPorts: Equatable {
     let servers: [RunningProcess]
     let appPorts: [AppPortGroup]
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        func sameRow(_ a: RunningProcess, _ b: RunningProcess) -> Bool {
+            a.pid == b.pid && a.name == b.name && a.folder == b.folder && a.ports == b.ports && a.owner == b.owner
+        }
+        return lhs.servers.elementsEqual(rhs.servers, by: sameRow)
+            && lhs.appPorts.elementsEqual(rhs.appPorts) { a, b in
+                a.owner == b.owner && a.processes.elementsEqual(b.processes, by: sameRow)
+            }
+    }
+}
+
+struct ServerList: View {
+    @State private var expanded = false
+    let servers: [RunningProcess]
+    let appPorts: [AppPortGroup]
+    /// Rows before "Show more". Fewer when agents need the room, so the
+    /// quick actions below stay in view.
+    var restingRows = 3
+
+    static func restingRows(agents: Int) -> Int { min(3, max(1, 4 - agents)) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(servers) { server in
+        let limit = expanded ? servers.count + appPorts.count : restingRows
+        let hidden = servers.count + appPorts.count - restingRows
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(servers.prefix(limit)) { server in
                 ServerRow(server: server)
             }
-            ForEach(appPorts) { group in
+            ForEach(appPorts.prefix(max(0, limit - servers.count))) { group in
                 AppPortRow(group: group)
             }
+            if hidden > 0 {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Label(expanded ? "Show fewer" : "Show \(hidden) more", systemImage: expanded ? "chevron.up" : "chevron.down")
+                        .prose(11, .medium)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 16)
+                }
+                .buttonStyle(NowButtonStyle())
+            }
         }
-        .padding(4)
-        .notchCard()
     }
 }
 
@@ -512,6 +389,7 @@ private struct AppPortRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.closePanel) private var closePanel
     let group: AppPortGroup
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
     var body: some View {
@@ -527,7 +405,7 @@ private struct AppPortRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 6)
-            if isHovered {
+            HStack(spacing: 8) {
                 if group.owner.name == "AirPlay Receiver" {
                     Button("Free") {
                         closePanel()
@@ -535,20 +413,20 @@ private struct AppPortRow: View {
                     }
                     .buttonStyle(NotchPillButtonStyle(isProminent: false))
                     .help("Turn off AirPlay Receiver in System Settings to free :5000 and :7000")
-                    .transition(.opacity)
                 }
                 Button("Hide") {
-                    withAnimation(.smooth(duration: 0.25)) { model.settings.hidePorts(of: group.owner) }
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { model.settings.hidePorts(of: group.owner) }
                 }
                 .buttonStyle(NotchPillButtonStyle(isProminent: false))
                 .help("Stop listing \(group.owner.name)'s ports here. Settings brings them back.")
-                .transition(.opacity)
             }
+            .opacity(isHovered ? 1 : 0)
+            .disabled(!isHovered)
         }
-        .padding(.horizontal, 10)
-        .frame(height: 34)
-        .background(isHovered ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: 10, style: .continuous))
-        .contentShape(.rect)
+        .lineLimit(1)
+        .monospacedDigit()
+        .frame(height: 24)
+        .islandFill(isHovered ? 0.065 : 0)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.12), value: isHovered)
         .help(help)
@@ -574,6 +452,7 @@ private struct AppPortRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(group.owner.name) listening on \(ports.map { "port \($0)" }.joined(separator: ", "))")
+        .accessibilityAction(named: "Hide ports") { model.settings.hidePorts(of: group.owner) }
     }
 
     private var help: String {
@@ -605,8 +484,7 @@ private struct OwnerIcon: View {
     }
 }
 
-/// App icons by bundle path. NSWorkspace builds a fresh image on every call,
-/// and the board redraws every two seconds while open.
+/// NSWorkspace builds a fresh image on every call. Reuse it across samples.
 @MainActor
 enum AppIconCache {
     private static var icons: [String: NSImage] = [:]
@@ -657,13 +535,11 @@ private struct ServerRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 6)
-            if isHovered, !stopping {
-                Button("Stop") {
-                    model.running.stop(server)
-                }
+            Button("Stop") { model.running.stop(server) }
                 .buttonStyle(NotchPillButtonStyle(isProminent: false))
-                .transition(.opacity)
-            }
+                .opacity(isHovered && !stopping ? 1 : 0)
+                .disabled(!isHovered || stopping)
+                .accessibilityLabel("Stop \(server.name)")
             if let url = server.localURL {
                 Button("Open") {
                     closePanel()
@@ -671,12 +547,13 @@ private struct ServerRow: View {
                 }
                 .buttonStyle(NotchPillButtonStyle(isProminent: true))
                 .help("Open \(url.absoluteString)")
+                .accessibilityLabel("Open \(server.name) at \(url.absoluteString)")
             }
         }
-        .padding(.horizontal, 10)
-        .frame(height: 34)
-        .background(isHovered ? Color.primary.opacity(0.06) : .clear, in: .rect(cornerRadius: 10, style: .continuous))
-        .contentShape(.rect)
+        .lineLimit(1)
+        .monospacedDigit()
+        .frame(height: 24)
+        .islandFill(isHovered ? 0.065 : 0)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.12), value: isHovered)
         .contextMenu {

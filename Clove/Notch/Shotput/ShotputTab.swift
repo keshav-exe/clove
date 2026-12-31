@@ -33,7 +33,7 @@ struct ShotputTab: View {
     var body: some View {
         let drop = notch.shotputDrop
 
-        VStack(spacing: 10) {
+        VStack(spacing: Metrics.islandGap) {
             captureRow
             ZStack {
                 if bridge.pins.isEmpty {
@@ -56,9 +56,7 @@ struct ShotputTab: View {
             .animation(reduceMotion ? nil : .spring(duration: 0.34, bounce: 0.18), value: bridge.pins.map(\.id))
             .animation(reduceMotion ? nil : .spring(duration: 0.28, bounce: 0.1), value: drop)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 12)
+        .islandPadding()
         .onAppear {
             bridge.refreshInstall()
             bridge.reload()

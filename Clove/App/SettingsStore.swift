@@ -8,14 +8,10 @@ final class SettingsStore {
         didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.onboarded) }
     }
 
-    /// Notch-only mode: the notch is always there to bring Clove back.
+    /// With every window closed, Clove leaves the Dock and carries on in the
+    /// notch or menu bar.
     var hideDockIcon: Bool {
         didSet { defaults.set(hideDockIcon, forKey: Keys.hideDockIcon) }
-    }
-
-    /// Closing the library window hides it and keeps Clove running in the notch.
-    var keepRunningInMenuBar: Bool {
-        didSet { defaults.set(keepRunningInMenuBar, forKey: Keys.keepRunningInMenuBar) }
     }
 
     var keepPanelOnTop: Bool {
@@ -39,7 +35,17 @@ final class SettingsStore {
     }
 
     var hotKey: KeyChord? {
-        didSet { saveHotKey() }
+        didSet { save(hotKey, forKey: Keys.hotKey) }
+    }
+
+    /// The launcher's own shortcut. Nil turns it off.
+    var searchHotKey: KeyChord? {
+        didSet { save(searchHotKey, forKey: Keys.searchHotKey) }
+    }
+
+    /// How often each launcher result was picked, so favourites rise.
+    var launcherPicks: [String: Int] {
+        didSet { defaults.set(launcherPicks, forKey: Keys.launcherPicks) }
     }
 
     var pinnedPanelFrame: String? {
@@ -62,9 +68,40 @@ final class SettingsStore {
         defaults.object(forKey: Keys.accessMode) != nil
     }
 
-    /// The number beside the menu bar icon, in menu bar mode.
+    /// Clove's icon and menu while it lives in the notch. Menu bar mode always has them.
+    var menuBarIcon: Bool {
+        didSet { defaults.set(menuBarIcon, forKey: Keys.menuBarIcon) }
+    }
+
+    var showsMenuBarIcon: Bool { accessMode == .menuBar || menuBarIcon }
+
+    /// The number beside the menu bar icon.
     var menuBarStat: MenuBarStat {
         didSet { defaults.set(menuBarStat.rawValue, forKey: Keys.menuBarStat) }
+    }
+
+    /// An arrow in the menu bar that hides the icons left of its divider.
+    var menuBarHidesIcons: Bool {
+        didSet { defaults.set(menuBarHidesIcons, forKey: Keys.menuBarHidesIcons) }
+    }
+
+    /// The arrow was last left with its icons hidden, so launching hides them again.
+    var menuBarCollapsed: Bool {
+        didSet { defaults.set(menuBarCollapsed, forKey: Keys.menuBarCollapsed) }
+    }
+
+    /// What brings the hidden icons back for a moment, besides the arrow.
+    var menuBarReveal: MenuBarReveal {
+        didSet { defaults.set(menuBarReveal.rawValue, forKey: Keys.menuBarReveal) }
+    }
+
+    var menuBarAutoHide: MenuBarAutoHide {
+        didSet { defaults.set(menuBarAutoHide.rawValue, forKey: Keys.menuBarAutoHide) }
+    }
+
+    /// Clove tools with their own menu bar icon, left to right.
+    var menuBarShortcuts: [MenuBarShortcut] {
+        didSet { defaults.set(menuBarShortcuts.map(\.rawValue), forKey: Keys.menuBarShortcuts) }
     }
 
     /// Hovering the notch opens a glance at what's live.
@@ -147,6 +184,11 @@ final class SettingsStore {
         didSet { defaults.set(nowSections.map(\.rawValue), forKey: Keys.nowSections) }
     }
 
+    /// The Mac care shortcuts the Now board's Shortcuts section shows, in order.
+    var nowShortcuts: [CareShortcut] {
+        didSet { defaults.set(nowShortcuts.map(\.rawValue), forKey: Keys.nowShortcuts) }
+    }
+
     /// Which listening ports the Now board lists.
     var nowShowsDevServers: Bool {
         didSet { defaults.set(nowShowsDevServers, forKey: Keys.nowShowsDevServers) }
@@ -212,6 +254,7 @@ final class SettingsStore {
 
     /// False when the system refused the shortcut, usually because another app owns it.
     var hotKeyIsRegistered = true
+    var searchHotKeyIsRegistered = true
 
     private let defaults: UserDefaults
 
@@ -219,7 +262,6 @@ final class SettingsStore {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.onboarded)
         hideDockIcon = defaults.flag(Keys.hideDockIcon, default: true)
-        keepRunningInMenuBar = defaults.flag(Keys.keepRunningInMenuBar, default: true)
         keepPanelOnTop = defaults.flag(Keys.keepPanelOnTop, default: false)
         includePlugins = defaults.flag(Keys.includePlugins, default: true)
         includeProjects = defaults.flag(Keys.includeProjects, default: true)
@@ -243,6 +285,12 @@ final class SettingsStore {
         notchOpensOnHover = defaults.flag(Keys.notchOpensOnHover, default: true)
         accessMode = defaults.string(forKey: Keys.accessMode).flatMap(AccessMode.init(rawValue:)) ?? .notch
         menuBarStat = defaults.string(forKey: Keys.menuBarStat).flatMap(MenuBarStat.init(rawValue:)) ?? .none
+        menuBarIcon = defaults.flag(Keys.menuBarIcon, default: true)
+        menuBarReveal = defaults.string(forKey: Keys.menuBarReveal).flatMap(MenuBarReveal.init(rawValue:)) ?? .hover
+        menuBarHidesIcons = defaults.flag(Keys.menuBarHidesIcons, default: false)
+        menuBarCollapsed = defaults.flag(Keys.menuBarCollapsed, default: false)
+        menuBarAutoHide = MenuBarAutoHide(rawValue: defaults.integer(forKey: Keys.menuBarAutoHide)) ?? .never
+        menuBarShortcuts = (defaults.stringArray(forKey: Keys.menuBarShortcuts) ?? []).compactMap(MenuBarShortcut.init(rawValue:))
         notchGlass = defaults.flag(Keys.notchGlass, default: true)
         notchGlassFollowsSystem = defaults.flag(Keys.notchGlassFollowsSystem, default: true)
         notchGlassTint = (defaults.object(forKey: Keys.notchGlassTint) as? Double).map { min(max($0, 0), 1) } ?? Self.defaultGlassTint
@@ -255,7 +303,24 @@ final class SettingsStore {
         notchServerMoments = defaults.flag(Keys.notchServerMoments, default: true)
         notchStorageMoments = defaults.flag(Keys.notchStorageMoments, default: true)
         nowShowsDevServers = defaults.flag(Keys.nowShowsDevServers, default: true)
-        nowSections = defaults.stringArray(forKey: Keys.nowSections).map { $0.compactMap(NowSection.init(rawValue:)) } ?? NowSection.defaults
+        var sections = defaults.stringArray(forKey: Keys.nowSections).map { $0.compactMap(NowSection.init(rawValue:)) } ?? NowSection.defaults
+        // Boards saved before Shortcuts existed get it once, at the end; hiding it sticks.
+        if !defaults.bool(forKey: Keys.nowShortcutsIntroduced) {
+            if !sections.contains(.shortcuts) { sections.append(.shortcuts) }
+            defaults.set(true, forKey: Keys.nowShortcutsIntroduced)
+        }
+        // Same for Now Playing, above the first section that follows it.
+        // A board emptied on purpose stays empty.
+        if !defaults.bool(forKey: Keys.nowPlayingIntroduced) {
+            if !sections.isEmpty, !sections.contains(.playing) {
+                let later = NowSection.allCases.drop { $0 != .playing }
+                sections.insert(.playing, at: sections.firstIndex(where: later.contains) ?? sections.endIndex)
+                defaults.set(sections.map(\.rawValue), forKey: Keys.nowSections)
+            }
+            defaults.set(true, forKey: Keys.nowPlayingIntroduced)
+        }
+        nowSections = sections
+        nowShortcuts = defaults.stringArray(forKey: Keys.nowShortcuts).map { $0.compactMap(CareShortcut.init(rawValue:)) } ?? CareShortcut.defaults
         nowShowsAppPorts = defaults.flag(Keys.nowShowsAppPorts, default: true)
         nowShowsSystemPorts = defaults.flag(Keys.nowShowsSystemPorts, default: false)
         hiddenPortOwners = defaults.stringArray(forKey: Keys.hiddenPortOwners) ?? []
@@ -263,7 +328,9 @@ final class SettingsStore {
         dismissedUsageLimitsOffer = defaults.flag(Keys.dismissedUsageLimitsOffer, default: false)
         notchLimitMoments = defaults.flag(Keys.notchLimitMoments, default: true)
         lastSeenWhatsNewVersion = defaults.string(forKey: Keys.lastSeenWhatsNewVersion)
-        hotKey = Self.loadHotKey(from: defaults)
+        hotKey = Self.loadHotKey(Keys.hotKey, from: defaults, fallback: .default)
+        searchHotKey = Self.loadHotKey(Keys.searchHotKey, from: defaults, fallback: .defaultSearch)
+        launcherPicks = defaults.dictionary(forKey: Keys.launcherPicks) as? [String: Int] ?? [:]
         installTargets = Self.loadInstallTargets(from: defaults)
     }
 
@@ -300,12 +367,10 @@ final class SettingsStore {
         customProjectRoots.removeAll { $0 == path }
     }
 
-    private func saveHotKey() {
-        if let hotKey, let data = try? JSONEncoder().encode(hotKey) {
-            defaults.set(data, forKey: Keys.hotKey)
-        } else {
-            defaults.set(Data(), forKey: Keys.hotKey)
-        }
+    private func save(_ chord: KeyChord?, forKey key: String) {
+        let data = chord.flatMap { try? JSONEncoder().encode($0) }
+        // Empty means cleared, which isn't the same as never set.
+        defaults.set(data ?? Data(), forKey: key)
     }
 
     /// Defaults to every agent that already has a folder in the home directory.
@@ -320,9 +385,9 @@ final class SettingsStore {
         return present.isEmpty ? [.claude] : Set(present)
     }
 
-    private static func loadHotKey(from defaults: UserDefaults) -> KeyChord? {
-        guard let object = defaults.object(forKey: Keys.hotKey) else {
-            return .default
+    private static func loadHotKey(_ key: String, from defaults: UserDefaults, fallback: KeyChord) -> KeyChord? {
+        guard let object = defaults.object(forKey: key) else {
+            return fallback
         }
         guard let data = object as? Data, !data.isEmpty else {
             return nil
@@ -333,13 +398,16 @@ final class SettingsStore {
     private enum Keys {
         static let onboarded = "hasCompletedOnboarding"
         static let hideDockIcon = "hideDockIcon"
-        static let keepRunningInMenuBar = "keepRunningInMenuBar"
         static let keepPanelOnTop = "keepPanelOnTop"
         static let includePlugins = "includePlugins"
         static let includeProjects = "includeProjects"
         static let customProjectRoots = "customProjectRoots"
         static let hotKeyEnabled = "hotKeyEnabled"
         static let hotKey = "hotKey"
+        static let searchHotKey = "searchHotKey"
+        static let launcherPicks = "launcherPicks"
+        static let menuBarIcon = "menuBarIcon"
+        static let menuBarReveal = "menuBarReveal"
         static let pinnedPanelFrame = "pinnedPanelFrame"
         static let savedGroupNames = "savedGroupNames"
         static let pinnedGroups = "pinnedGroups"
@@ -348,6 +416,10 @@ final class SettingsStore {
         static let notchOpensOnHover = "notchOpensOnHover"
         static let accessMode = "accessMode"
         static let menuBarStat = "menuBarStat"
+        static let menuBarHidesIcons = "menuBarHidesIcons"
+        static let menuBarCollapsed = "menuBarCollapsed"
+        static let menuBarAutoHide = "menuBarAutoHide"
+        static let menuBarShortcuts = "menuBarShortcuts"
         static let offeredNowBlock = "offeredNowBlock"
         static let notchGlass = "notchGlass"
         static let notchGlassFollowsSystem = "notchGlassFollowsSystem"
@@ -364,6 +436,9 @@ final class SettingsStore {
         static let installTargets = "installTargets"
         static let nowShowsDevServers = "nowShowsDevServers"
         static let nowSections = "nowSections"
+        static let nowShortcuts = "nowShortcuts"
+        static let nowShortcutsIntroduced = "nowShortcutsIntroduced"
+        static let nowPlayingIntroduced = "nowPlayingIntroduced"
         static let nowShowsAppPorts = "nowShowsAppPorts"
         static let nowShowsSystemPorts = "nowShowsSystemPorts"
         static let hiddenPortOwners = "hiddenPortOwners"

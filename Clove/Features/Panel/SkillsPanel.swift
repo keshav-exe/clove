@@ -8,31 +8,26 @@ struct SkillsPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             PanelHeader(focus: $focus)
-
-            Divider()
-                .opacity(0.6)
+            line
 
             if model.activeTag != nil {
                 PanelFilterPill()
-
-                Divider()
-                    .opacity(0.6)
+                line
             }
 
-            PanelPinnedGroups()
-
-            if model.activeTag != nil || !model.pinnedGroups.isEmpty {
-                Divider()
-                    .opacity(0.6)
+            if !model.pinnedGroups.isEmpty {
+                PanelPinnedGroups()
+                line
             }
 
             PanelSkillList()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Divider()
-                .opacity(0.6)
-
-            PanelFooter()
+            // Keys and actions for a skill, so only with skills to use them on.
+            if !model.visibleSkills.isEmpty {
+                line
+                PanelFooter()
+            }
         }
         .task {
             await model.startIfNeeded()
@@ -57,6 +52,9 @@ struct SkillsPanel: View {
         .defaultFocus($focus, .search)
     }
 
+    private var line: some View {
+        IslandHairline().padding(.horizontal, Metrics.islandInset)
+    }
 }
 
 #Preview {

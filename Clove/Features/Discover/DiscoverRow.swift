@@ -11,9 +11,9 @@ struct DiscoverRow: View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.spacingS) {
             if let rank {
                 Text(rank, format: .number)
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .frame(minWidth: 18, alignment: .trailing)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 18, alignment: .leading)
             }
 
             VStack(alignment: .leading, spacing: 2) {

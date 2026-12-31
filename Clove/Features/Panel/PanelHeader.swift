@@ -9,7 +9,8 @@ struct PanelHeader: View {
         @Bindable var model = model
 
         HStack(spacing: Metrics.spacingS) {
-            WindowDragGrip()
+            // The notch stays put; only the menu bar's panel moves.
+            if model.settings.accessMode != .notch { WindowDragGrip() }
 
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .medium))
@@ -40,7 +41,7 @@ struct PanelHeader: View {
             PanelPinButton()
             PanelMenu()
         }
-        .padding(.horizontal, Metrics.spacingM)
-        .frame(height: 38)
+        .padding(.horizontal, Metrics.islandInset)
+        .frame(height: 40)
     }
 }

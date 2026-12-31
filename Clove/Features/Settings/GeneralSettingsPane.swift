@@ -37,7 +37,7 @@ struct GeneralSettingsPane: View {
             } footer: {
                 Text(isNotch
                     ? "Hover the notch to see what's going on. Click it or press your shortcut to search, and right-click it for everything else. On screens without a notch, Clove sits in the menu bar as a small island that appears when something's happening."
-                    : "Click the icon or press your shortcut to open Clove, and right-click it for everything else. Updates from your agents only show in the notch.")
+                    : "Click the icon for Clove's menu, or press your shortcut to open the panel. Updates from your agents only show in the notch.")
                     .settingsFooter()
             }
 
@@ -110,14 +110,7 @@ struct GeneralSettingsPane: View {
                         .disabled(!settings.showsUsageLimits)
                 }
             } else {
-                Section("Menu Bar") {
-                    Picker(selection: $settings.menuBarStat) {
-                        ForEach(MenuBarStat.allCases) { stat in
-                            Text(stat.title).tag(stat)
-                        }
-                    } label: {
-                        SettingsLabel(title: "Next to the icon", subtitle: "A number you can check at a glance", symbol: "number", tint: Palette.Vivid.blue)
-                    }
+                Section("Panel") {
                     SettingsToggle(title: "Stay open when clicking elsewhere", symbol: "pin.fill", tint: Palette.Vivid.orange, isOn: $settings.keepPanelOnTop)
                 }
             }
@@ -167,8 +160,7 @@ struct GeneralSettingsPane: View {
 
             Section {
                 SettingsToggle(title: "Launch at login", symbol: "power", tint: Palette.Vivid.green, isOn: $launch.isEnabled)
-                SettingsToggle(title: "Keep running when the window is closed", subtitle: "Clove stays in the \(isNotch ? "notch" : "menu bar")", symbol: "rectangle.on.rectangle", tint: Palette.Vivid.violet, isOn: $settings.keepRunningInMenuBar)
-                SettingsToggle(title: "Hide Dock icon", subtitle: "Only while the Clove window is closed", symbol: "dock.rectangle", tint: Color(white: 0.45), isOn: $settings.hideDockIcon)
+                SettingsToggle(title: "Hide from the Dock when closed", subtitle: "Clove keeps running in the \(isNotch ? "notch" : "menu bar")", symbol: "dock.rectangle", tint: Color(white: 0.45), isOn: $settings.hideDockIcon)
             } header: {
                 Text("Startup")
             }

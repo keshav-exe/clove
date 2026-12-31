@@ -1,9 +1,9 @@
 import Foundation
 
-/// Works out when each skill, command, subagent, and MCP server was last used
-/// by reading agent transcripts: Claude Code's `Skill` and `Task` calls, slash
-/// commands, MCP tool calls, and any agent reading a `…/<name>/SKILL.md`.
-/// Subagents are keyed `agent:<name>` and servers `mcp:<name>`.
+/// Works out when each skill, command, and subagent was last used by reading
+/// agent transcripts: Claude Code's `Skill` and `Task` calls, slash commands,
+/// and any agent reading a `…/<name>/SKILL.md`. Subagents are keyed
+/// `agent:<name>`.
 ///
 /// Results are cached per file by modification date, so after the first run
 /// only new or changed transcripts are read.
@@ -144,16 +144,6 @@ actor AgentUsageScanner {
                     names.insert("agent:" + name)
                 }
             }
-            // MCP tool calls: "type":"tool_use",…,"name":"mcp__server__tool". Tool
-            // lists also name every connected server, so only calls count.
-            forEach(marker: #""name":"mcp__"#, in: bytes) { end in
-                let start = end - #""name":"mcp__"#.utf8.count
-                guard isPreceded(by: "tool_use", in: bytes, before: start, within: 80) else { return }
-                if let tool = token(in: bytes, from: end, forward: true, stop: UInt8(ascii: "\"")),
-                   let server = tool.components(separatedBy: "__").first, !server.isEmpty {
-                    names.insert("mcp:" + server.lowercased())
-                }
-            }
             // Slash commands: <command-name>/name</command-name>
             forEach(marker: "<command-name>/", in: bytes) { end in
                 if let name = token(in: bytes, from: end, forward: true, stop: UInt8(ascii: "<")) {
@@ -172,7 +162,7 @@ actor AgentUsageScanner {
         }
 
         // Plugin skills are invoked as plugin:skill.
-        for name in names where name.contains(":") && !name.hasPrefix("agent:") && !name.hasPrefix("mcp:") {
+        for name in names where name.contains(":") && !name.hasPrefix("agent:") {
             if let last = name.split(separator: ":").last {
                 names.insert(String(last))
             }
@@ -195,21 +185,6 @@ actor AgentUsageScanner {
                 offset = index + needle.count
             }
         }
-    }
-
-    private static func isPreceded(by marker: String, in bytes: UnsafeBufferPointer<UInt8>, before index: Int, within distance: Int) -> Bool {
-        let needle = Array(marker.utf8)
-        let start = max(0, index - distance)
-        guard index - start >= needle.count else { return false }
-        for offset in start...(index - needle.count) {
-            var matches = true
-            for (position, byte) in needle.enumerated() where bytes[offset + position] != byte {
-                matches = false
-                break
-            }
-            if matches { return true }
-        }
-        return false
     }
 
     /// A skill-name token next to `index`, read forward or backward until `stop`.

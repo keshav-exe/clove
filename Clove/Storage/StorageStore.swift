@@ -28,29 +28,6 @@ enum StorageClean: Sendable, Equatable, CaseIterable {
         }
     }
 
-    func line(_ size: String) -> String {
-        switch self {
-        case .caches: "\(size) of caches you can clear. Apps rebuild them as needed."
-        case .trash: "The Trash is holding \(size) of things you've already deleted."
-        }
-    }
-
-    /// The same, at panel width.
-    func shortLine(_ size: String) -> String {
-        switch self {
-        case .caches: "\(size) of caches"
-        case .trash: "\(size) in the Trash"
-        }
-    }
-
-    /// The least time a clear takes on screen, so a fast delete still reads as one.
-    var seconds: Double {
-        switch self {
-        case .caches: 2.5
-        case .trash: 2.1
-        }
-    }
-
     /// Below this there's nothing worth offering.
     var threshold: Int64 {
         switch self {
@@ -98,13 +75,9 @@ final class StorageStore {
     private(set) var reports: [StorageKind: StorageKindReport] = [:]
     /// Bytes per kind right now.
     private(set) var live: [StorageKind: Int64] = [:]
-    /// Where the scan or clear is, for the ticker under the total.
-    private(set) var currentPath: String?
     private(set) var finished: Set<StorageKind> = []
     private(set) var freed: Freed?
     private(set) var hasScanned = false
-    private(set) var cleanStarted: Date?
-    private(set) var cleanFrom: Int64 = 0
     /// A part picked on the legend: the list below shows only it.
     var pinned: StorageKind?
     var pendingClean: StorageClean?
@@ -127,8 +100,8 @@ final class StorageStore {
     private static let historyLimit = 12
 
     private let scanner = StorageScanner()
-    /// This scan started from an empty bar and counts it back up.
-    private var isDraining = false
+    /// This scan has no earlier sizes to show, so System data is estimated as it goes.
+    private var isFirstScan = false
     private var scanTask: Task<Void, Never>?
     /// The last scan, kept as a private file in Clove's own cache folder rather
     /// than Preferences: it names your files, so it's readable only by you and
@@ -154,6 +127,18 @@ final class StorageStore {
         restoreHistory()
     }
 
+    #if DEBUG
+    /// Offline previews and snapshot tests never restore settings or disk history.
+    init(previewVolume: StorageVolume, reports: [StorageKind: StorageKindReport], findings: [TempFinding]) {
+        trashFirst = true
+        volume = previewVolume
+        self.reports = reports
+        live = reports.mapValues(\.bytes)
+        tempFindings = .loaded(findings)
+        hasScanned = true
+    }
+    #endif
+
     var isBusy: Bool { phase != .idle }
 
     var capacity: Int64 { volume?.capacity ?? 0 }
@@ -165,7 +150,7 @@ final class StorageStore {
     var available: Int64 { max(0, capacity - used) }
 
     func bytes(of kind: StorageKind) -> Int64 {
-        if kind == .system, phase == .scanning, isDraining {
+        if kind == .system, phase == .scanning, isFirstScan {
             return systemEstimate
         }
         return max(0, live[kind] ?? 0)
@@ -333,27 +318,22 @@ final class StorageStore {
             hasScanned = true
             return
         }
-        let hasSnapshot = StorageKind.allCases.contains { (live[$0] ?? 0) > 0 }
-        scanTask = Task { await scan(drain: !hasSnapshot) }
+        rescan()
     }
 
-    /// Rescan is the show: the bar drains and counts itself back up.
+    /// Measures again over last time's sizes. Only a first scan starts empty.
     func rescan() {
         guard phase == .idle else { return }
-        scanTask = Task { await scan(drain: true) }
+        scanTask = Task { await scan() }
     }
 
-    func scan(drain: Bool) async {
+    private func scan() async {
         guard phase == .idle else { return }
         phase = .scanning
-        isDraining = drain
+        isFirstScan = !StorageKind.allCases.contains { (live[$0] ?? 0) > 0 }
         freed = nil
         finished = []
-        currentPath = nil
         volume = StorageVolume.current()
-        if drain {
-            for kind in StorageKind.allCases { live[kind] = 0 }
-        }
 
         let scanner = scanner
         let events = AsyncStream<ScanEvent> { continuation in
@@ -364,8 +344,8 @@ final class StorageStore {
                     var pending = StorageKind.allCases.filter { $0 != .system }[...]
                     func start(_ kind: StorageKind) {
                         group.addTask {
-                            let report = scanner.scan(kind) { bytes, url in
-                                continuation.yield(.progress(kind, bytes, url))
+                            let report = scanner.scan(kind) { bytes, _ in
+                                continuation.yield(.progress(kind, bytes))
                             }
                             continuation.yield(.done(kind, report))
                         }
@@ -383,26 +363,22 @@ final class StorageStore {
         }
 
         // Progress lands ~100 times a second across the kinds. Applied in
-        // batches, so views reading `live` update 15 times a second, not 100.
+        // batches four times a second; the bar glides between them.
         var pending: [StorageKind: Int64] = [:]
-        var pendingPath: URL?
         var lastApply = Date.distantPast
         func flush() {
             for (kind, bytes) in pending {
                 // Settling from last time's bar: a part only grows until it's measured.
-                live[kind] = drain ? bytes : max(live[kind] ?? 0, bytes)
+                live[kind] = max(live[kind] ?? 0, bytes)
             }
             pending.removeAll(keepingCapacity: true)
-            if let pendingPath { currentPath = StorageFormat.path(pendingPath) }
-            pendingPath = nil
             lastApply = Date()
         }
         for await event in events {
             switch event {
-            case .progress(let kind, let bytes, let url):
+            case .progress(let kind, let bytes):
                 pending[kind] = bytes
-                pendingPath = url
-                if Date().timeIntervalSince(lastApply) > 1.0 / 15 { flush() }
+                if Date().timeIntervalSince(lastApply) > 0.25 { flush() }
             case .done(let kind, let report):
                 pending[kind] = nil
                 flush()
@@ -416,8 +392,6 @@ final class StorageStore {
         // Cut short: the reports are partial, so keep the last full scan's bar.
         guard !Task.isCancelled, finished.count == StorageKind.allCases.count - 1 else {
             restoreSnapshot()
-            currentPath = nil
-            isDraining = false
             phase = .idle
             return
         }
@@ -428,10 +402,8 @@ final class StorageStore {
         lastCounted = counted
         lastFullScan = .now
         finished.insert(.system)
-        currentPath = nil
         hasScanned = true
         phase = .idle
-        isDraining = false
         saveSnapshot()
     }
 
@@ -448,8 +420,7 @@ final class StorageStore {
 
         phase = .cleaning(clean)
         freed = nil
-        cleanFrom = bytes(of: kind)
-        cleanStarted = .now
+        let before = bytes(of: kind)
 
         let events = AsyncStream<ClearEvent> { continuation in
             let task = Task.detached(priority: .userInitiated) {
@@ -457,7 +428,6 @@ final class StorageStore {
                 var moves: [StorageSafety.Move] = []
                 for item in targets {
                     if Task.isCancelled { break }
-                    continuation.yield(.started(item.url))
                     guard let root = item.kind.roots.first?.url else {
                         failures += 1
                         continue
@@ -479,11 +449,9 @@ final class StorageStore {
 
         var failures = 0
         var moves: [StorageSafety.Move] = []
-        var remaining = cleanFrom
+        var remaining = before
         for await event in events {
             switch event {
-            case .started(let url):
-                currentPath = StorageFormat.path(url)
             case .removed(let bytes):
                 remaining -= bytes
                 live[kind] = max(0, remaining)
@@ -501,16 +469,11 @@ final class StorageStore {
             measured.map { ($0, scanner.scan($0) { _, _ in }) }
         }.value
 
-        let elapsed = Date.now.timeIntervalSince(cleanStarted ?? .now)
-        if elapsed < clean.seconds + 0.25 {
-            try? await Task.sleep(for: .seconds(clean.seconds + 0.25 - elapsed))
-        }
-
         for (measuredKind, report) in reportsAfter {
             reports[measuredKind] = report
             live[measuredKind] = report.bytes
         }
-        let cleared = max(0, cleanFrom - (reports[kind]?.bytes ?? 0))
+        let cleared = max(0, before - (reports[kind]?.bytes ?? 0))
         var recordID: ClearRecord.ID?
         if recoverable, !moves.isEmpty {
             let record = ClearRecord(id: UUID(), date: .now, title: "Caches", bytes: cleared, moves: moves)
@@ -518,9 +481,8 @@ final class StorageStore {
             recordID = record.id
         }
         if clean == .trash { forgetEmptiedTrash() }
+        if let current = StorageVolume.current() { volume = current }
         freed = Freed(kind: kind, bytes: cleared, record: recordID)
-        currentPath = nil
-        cleanStarted = nil
         phase = .idle
         if failures > 0 {
             failure = failures == 1
@@ -618,6 +580,14 @@ final class StorageStore {
         saveSnapshot()
     }
 
+    /// Quote only the targets the confirmation can actually move.
+    var reviewableFindings: [TempFinding] {
+        (tempFindings.value ?? []).compactMap { finding in
+            let targets = finding.targets.filter { !isKept(path: $0.url) }
+            return targets.isEmpty ? nil : TempFinding(spot: finding.spot, targets: targets)
+        }
+    }
+
     private func isKept(path url: URL) -> Bool {
         let path = StorageSafety.trimmedPath(url)
         return kept.contains { path == $0 || path.hasPrefix($0 + "/") }
@@ -640,6 +610,13 @@ final class StorageStore {
             live[kind] = report.bytes
         }
         saveSnapshot()
+    }
+
+    /// Logs things another page moved to the Trash (an uninstall, a slimmed
+    /// app's original) in Recently cleared, so they can be put back here too.
+    func recordMoves(title: String, bytes: Int64, moves: [StorageSafety.Move]) {
+        guard !moves.isEmpty else { return }
+        remember(ClearRecord(id: UUID(), date: .now, title: title, bytes: bytes, moves: moves))
     }
 
     private func remember(_ record: ClearRecord) {
@@ -807,12 +784,11 @@ final class StorageStore {
 }
 
 private enum ScanEvent: Sendable {
-    case progress(StorageKind, Int64, URL)
+    case progress(StorageKind, Int64)
     case done(StorageKind, StorageKindReport)
 }
 
 private enum ClearEvent: Sendable {
-    case started(URL)
     case removed(Int64)
     case finished(failures: Int, moves: [StorageSafety.Move])
 }

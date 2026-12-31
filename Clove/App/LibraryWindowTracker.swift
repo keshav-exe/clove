@@ -5,18 +5,24 @@ extension Notification.Name {
     static let libraryWindowVisibilityDidChange = Notification.Name("libraryWindowVisibilityDidChange")
 }
 
-/// Keeps the library window alive in the background and hides it instead of closing.
+/// Closing Clove's window puts it away; Clove itself keeps running in the
+/// notch or menu bar, the way Raycast does. The window is hidden rather than
+/// closed, so it comes back at once, where you left it.
 @MainActor
 final class LibraryWindowTracker: NSObject, NSWindowDelegate {
     static let shared = LibraryWindowTracker()
 
-    private(set) var isLibraryVisible = true
+    private(set) var isLibraryVisible = false
     private weak var window: NSWindow?
+    /// SwiftUI's own delegate. It still hears everything but the close.
+    private weak var sceneDelegate: (any NSWindowDelegate)?
     private var openWindow: (() -> Void)?
-    var keepRunningInMenuBar = true
 
     private override init() {
         super.init()
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowChanged), name: name, object: nil)
+        }
     }
 
     func registerOpenWindow(_ action: @escaping () -> Void) {
@@ -26,47 +32,51 @@ final class LibraryWindowTracker: NSObject, NSWindowDelegate {
     func bind(window: NSWindow) {
         guard window !== self.window else { return }
         self.window = window
+        sceneDelegate = window.delegate
         window.delegate = self
         window.title = "Clove"
-        window.isReleasedWhenClosed = !keepRunningInMenuBar
-        isLibraryVisible = window.isVisible
-        NotificationCenter.default.post(name: .libraryWindowVisibilityDidChange, object: nil)
+        window.isReleasedWhenClosed = false
+        update()
     }
 
     func showLibraryWindow() {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
-            setVisible(true)
-            return
+            update()
+        } else {
+            openWindow?()
         }
-        openWindow?()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard keepRunningInMenuBar else { return true }
         sender.orderOut(nil)
-        setVisible(false)
+        update()
         return false
     }
 
-    func windowDidBecomeKey(_ notification: Notification) {
-        isLibraryVisible = true
-        NotificationCenter.default.post(name: .libraryWindowVisibilityDidChange, object: nil)
+    // MARK: - SwiftUI's delegate
+
+    override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || sceneDelegate?.responds(to: selector) == true
     }
 
-    func windowDidMiniaturize(_ notification: Notification) {
-        setVisible(false)
+    override func forwardingTarget(for selector: Selector!) -> Any? {
+        sceneDelegate?.responds(to: selector) == true ? sceneDelegate : super.forwardingTarget(for: selector)
     }
 
-    func windowDidDeminiaturize(_ notification: Notification) {
-        setVisible(true)
+    // MARK: - Visibility
+
+    @objc private func windowChanged(_ notification: Notification) {
+        if notification.object as? NSWindow === window { update() }
     }
 
-    private func setVisible(_ visible: Bool) {
-        guard isLibraryVisible != visible else { return }
-        isLibraryVisible = visible
+    private func update() {
+        let isVisible = window.map { $0.isVisible && !$0.isMiniaturized } ?? false
+        guard isLibraryVisible != isVisible else { return }
+        isLibraryVisible = isVisible
         NotificationCenter.default.post(name: .libraryWindowVisibilityDidChange, object: nil)
     }
 }

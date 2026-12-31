@@ -15,7 +15,7 @@ struct UsageLimitsCard: View {
     var body: some View {
         Group {
             if model.settings.showsUsageLimits {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Metrics.islandGap) {
                     ForEach(model.limits.agents, id: \.self) { agent in
                         if let state = model.limits.states[agent] {
                             AgentLimitsRow(agent: agent, state: state)
@@ -26,9 +26,6 @@ struct UsageLimitsCard: View {
                 invitation
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 13)
-        .notchCard()
         .task(id: model.settings.showsUsageLimits) {
             guard model.settings.showsUsageLimits else { return }
             await model.limits.refresh()
@@ -106,7 +103,7 @@ private struct AgentLimitsRow: View {
     private var content: some View {
         switch state {
         case .loading:
-            ProgressView().controlSize(.mini)
+            Loader(size: 12)
         case .failed(let failure):
             Text(failure.message)
                 .font(.system(size: 11))

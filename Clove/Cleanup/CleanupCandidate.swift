@@ -4,7 +4,7 @@ import Foundation
 struct CleanupCandidate: Identifiable, Hashable, Sendable {
     enum Item: Hashable, Sendable {
         case skill(CatalogEntry)
-        case resource(AgentResource)
+        case command(AgentCommand)
     }
 
     let item: Item
@@ -15,21 +15,21 @@ struct CleanupCandidate: Identifiable, Hashable, Sendable {
     var id: String {
         switch item {
         case .skill(let entry): "skill:" + entry.id
-        case .resource(let resource): resource.id
+        case .command(let command): command.id
         }
     }
 
     var displayName: String {
         switch item {
         case .skill(let entry): entry.displayName
-        case .resource(let resource): resource.kind == .commands ? "/" + resource.name : resource.name
+        case .command(let command): command.kind == .command ? "/" + command.name : command.name
         }
     }
 
     var kindTitle: String {
         switch item {
         case .skill: "Skill"
-        case .resource(let resource): resource.kind == .commands ? "Command" : "Subagent"
+        case .command(let command): command.kind == .command ? "Command" : "Subagent"
         }
     }
 
@@ -46,7 +46,7 @@ struct CleanupCandidate: Identifiable, Hashable, Sendable {
     /// hasn't had a chance to be used yet.
     static func candidates(
         in catalog: [CatalogEntry],
-        resources: [AgentResource] = [],
+        commands: [AgentCommand] = [],
         lastUsed: [String: Date],
         window: CleanupWindow,
         now: Date = .now
@@ -63,17 +63,11 @@ struct CleanupCandidate: Identifiable, Hashable, Sendable {
             return CleanupCandidate(item: .skill(entry), lastUsed: used, tokens: contextTokens(for: entry))
         }
 
-        // Only Claude Code's commands and subagents show up in transcripts.
-        let others: [CleanupCandidate] = resources.compactMap { resource in
-            guard [.commands, .subagents].contains(resource.kind),
-                  resource.agent == .claudeCode,
-                  resource.scope.isGlobal,
-                  resource.isFileBacked,
-                  resource.modifiedAt < cutoff
-            else { return nil }
-            let used = lastUsed[resource.usageKey]
+        let others: [CleanupCandidate] = commands.compactMap { command in
+            guard command.modifiedAt < cutoff else { return nil }
+            let used = lastUsed[command.usageKey]
             if let used, used >= cutoff { return nil }
-            return CleanupCandidate(item: .resource(resource), lastUsed: used, tokens: resource.tokens ?? 0)
+            return CleanupCandidate(item: .command(command), lastUsed: used, tokens: command.tokens)
         }
 
         return (skills + others).sorted { lhs, rhs in

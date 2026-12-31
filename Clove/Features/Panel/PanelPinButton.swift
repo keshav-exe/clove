@@ -18,7 +18,7 @@ struct PanelPinButton: View {
                 .rotationEffect(.degrees(isPinned ? 0 : 30))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isPinned ? Color.accentColor : .secondary)
+        .foregroundStyle(isPinned ? Palette.accent : .secondary)
         .help(isPinned ? "Unpin. The panel hides when you switch apps." : "Pin beside your editor")
         .accessibilityLabel(isPinned ? "Unpin panel" : "Pin panel")
         .accessibilityAddTraits(isPinned ? .isSelected : [])

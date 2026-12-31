@@ -1,100 +1,53 @@
 import AppKit
 import SwiftUI
 
-/// The island's cards: see-through glass (a light wash over the island and a
-/// hairline edge) so the island shows through. Something that's running gets
-/// a breathing glow along its bottom edge, in the colours of its app's icon.
-struct NotchGlass: ViewModifier {
-    var radius: CGFloat = 18
-    /// Colours to breathe along the bottom edge while something runs.
-    var breathing: [Color]?
-    var isHovered = false
-    @Environment(\.notchCardFrost) private var cardFrost
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content
-            .background {
-                ZStack {
-                    // As the island clears, each card frosts over instead, the
-                    // way Control Center's tiles do, so its text stays readable
-                    // over whatever's behind.
-                    if cardFrost > 0 {
-                        Color.clear
-                            .glassEffect(.regular, in: shape)
-                            .opacity(cardFrost)
-                        shape.fill(.black.opacity(0.22 * cardFrost))
-                    }
-                    shape.fill(Color.primary.opacity(isHovered ? 0.075 : 0.05))
-                    if let breathing, !breathing.isEmpty {
-                        BreathingGlow(colors: breathing)
-                            .clipShape(shape)
-                            .transition(.opacity.animation(.easeInOut(duration: 0.8)))
-                    }
-                }
-            }
-            .overlay {
-                shape.strokeBorder(Color.primary.opacity(isHovered ? 0.1 : 0.065), lineWidth: 0.5)
-            }
-            .animation(.easeOut(duration: 0.15), value: isHovered)
-    }
-}
-
-extension EnvironmentValues {
-    /// How much frost the cards carry themselves: none while the island is
-    /// frosted, all of it once the island is clear.
-    @Entry var notchCardFrost: Double = 0
-}
-
-extension View {
-    /// The board's cards. Pass `breathing` while the card's thing is running.
-    func notchCard(radius: CGFloat = 18, isHovered: Bool = false, breathing: [Color]? = nil) -> some View {
-        modifier(NotchGlass(radius: radius, breathing: breathing, isHovered: isHovered))
-    }
-}
-
-/// Light pooled along the bottom of a card, drifting and breathing: three
-/// soft blooms of the app's colours slide back and forth along the edge,
-/// swelling and settling on a slow, out-of-step rhythm, and fade upward into
-/// the glass. Only drawn while something runs; still with Reduce Motion.
-struct BreathingGlow: View {
+/// Light pooled along the island's bottom edge. It fades in once the island
+/// has opened and then holds still, so it costs nothing while it's up.
+struct IslandGlow: View {
     let colors: [Color]
-    /// Holds one pose, for pictures of a card rather than the card itself.
-    var isStill = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isCard: Bool
 
     var body: some View {
-        let still = reduceMotion || isStill
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { context in
-            let time = still ? 0 : context.date.timeIntervalSinceReferenceDate
-            Canvas { canvas, size in
-                canvas.addFilter(.blur(radius: size.height * 0.26))
-                for index in 0..<3 {
-                    let colour = colors[index % colors.count]
-                    let phase = Double(index) * 2.3
-                    // Each bloom drifts across at its own pace...
-                    let x = 0.5 + 0.36 * sin(time * (0.21 + 0.07 * Double(index)) + phase)
-                    // ...and breathes: about five seconds in and out.
-                    let breath = 0.5 + 0.5 * sin(time * 1.15 + phase * 1.4)
-                    let width = size.width * (0.42 + 0.22 * breath)
-                    let height = size.height * (0.5 + 0.28 * breath)
-                    let rect = CGRect(
-                        x: size.width * x - width / 2,
-                        y: size.height - height * 0.55,
-                        width: width,
-                        height: height
-                    )
-                    canvas.fill(Path(ellipseIn: rect), with: .color(colour.opacity(0.5 + 0.3 * breath)))
-                }
+        LinearGradient(colors: colors + colors.prefix(1), startPoint: .leading, endPoint: .trailing)
+            // A board has text down to the edge, so its light is fainter and taller.
+            .opacity(isCard ? 0.5 : 0.34)
+            .mask {
+                EllipticalGradient(colors: [.black, .clear], center: .bottom, startRadiusFraction: 0, endRadiusFraction: 0.75)
+            }
+            .frame(height: isCard ? 64 : 130)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The island's light takes the colour of what's live: the agent on the card
+/// or at work, then the app that's playing, then Clove's own.
+struct LiveIslandGlow: View {
+    @Environment(NotchModel.self) private var notch
+
+    var body: some View {
+        IslandGlow(colors: colors, isCard: notch.phase == .moment)
+            .animation(.easeOut(duration: 0.25), value: colors)
+    }
+
+    private var colors: [Color] {
+        if notch.phase == .moment, let moment = notch.moment {
+            switch moment.tone {
+            case .warning: return [Palette.Vivid.yellow, Palette.Vivid.orange]
+            case .done, .neutral: return moment.session?.glowColors ?? Self.resting
             }
         }
-        // Progressive: full strength at the edge, gone by the middle.
-        .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom)
+        guard notch.tab == .now else { return Self.resting }
+        if let session = notch.agents.working.first { return session.glowColors }
+        if let track = NowPlayingStore.shared.track, track.isPlaying, let app = track.app,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app),
+           case let found = IconPalette.colors(forApp: url.path(percentEncoded: false)), !found.isEmpty {
+            return found
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        return Self.resting
     }
+
+    static let resting = [Palette.accent, Palette.mint]
 }
 
 /// The colours an app's icon is made of: its two strongest hues, brightened
@@ -154,7 +107,7 @@ enum IconPalette {
 }
 
 extension AgentSession {
-    /// The colours its card breathes in: the host app's icon, or the agent's own.
+    /// The colours its card glows in: the host app's icon, or the agent's own.
     @MainActor
     var glowColors: [Color] {
         if let host, case let found = IconPalette.colors(forApp: host.bundlePath), !found.isEmpty {

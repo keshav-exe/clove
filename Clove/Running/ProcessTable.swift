@@ -11,6 +11,9 @@ struct ProcessTable: Sendable {
         /// The executable's path from `ps -o comm`. Unlike splitting `args`,
         /// it survives paths with spaces, like Application Support.
         var executable: String?
+        /// Whether the command line looks like an MCP server's, when it's
+        /// already known: it never changes while a process runs.
+        var isMCPServer: Bool?
 
         /// The program's file name: "claude", "node", "gk".
         var program: String {

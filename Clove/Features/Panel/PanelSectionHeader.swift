@@ -6,21 +6,20 @@ struct PanelSectionHeader: View {
 
     var body: some View {
         HStack(spacing: Metrics.spacingXS) {
-            Text(title.uppercased())
-                .font(.system(size: 9.5, weight: .semibold))
-                .tracking(Metrics.headerTracking)
-                .foregroundStyle(.tertiary)
+            Text(title)
+                .prose(11, .semibold)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
 
             Text("\(count)")
-                .font(.system(size: 9.5, weight: .medium))
-                .foregroundStyle(.quaternary)
+                .prose(11)
+                .monospacedDigit()
+                .foregroundStyle(.tertiary)
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 2)
-        .padding(.top, 1)
-        .padding(.bottom, 1)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .padding(.bottom, 2)
         .accessibilityAddTraits(.isHeader)
     }
 }

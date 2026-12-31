@@ -5,31 +5,44 @@ import SwiftUI
 struct CleanupLeftoversCard: View {
     @Environment(AppModel.self) private var model
     @State private var isConfirming = false
+    @State private var showsAll = false
+    private static let limit = 8
 
     private var cleanup: CleanupStore { model.cleanup }
 
     var body: some View {
-        Tile { TileHeader(title: "Agent leftovers") } content: {
-            VStack(alignment: .leading, spacing: Metrics.spacingM) {
-                switch cleanup.leftovers {
-                case .idle, .loading:
-                    ProgressView()
-                        .controlSize(.small)
-                case .failed(let message):
-                    Text(message)
-                        .foregroundStyle(.secondary)
-                case .loaded(let items):
-                    if let result = cleanup.leftoverResult {
-                        CleanupLeftoversDone(result: result, undo: undo)
-                    } else if items.isEmpty {
-                        Text("No test browsers, npx installs, or old Claude Code versions on this Mac.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        content(items)
+        Card(title: "Agent downloads", note: note) {
+            if cleanup.isRemovingLeftovers {
+                Loader()
+            } else if !cleanup.selectedLeftovers.isEmpty, cleanup.leftoverResult == nil {
+                Button("Move \(cleanup.selectedLeftovers.count) to Trash…") { isConfirming = true }
+                    .buttonStyle(.link)
+            }
+        } content: {
+            switch cleanup.leftovers {
+            case .idle, .loading:
+                SkeletonRows(count: 3)
+            case .failed(let message):
+                line(message)
+            case .loaded(let items):
+                if let result = cleanup.leftoverResult {
+                    HStack {
+                        line("Moved \(result.count.formatted()) items, \(Self.bytes(Int64(result.bytes))), to the Trash.")
+                        Button("Undo", action: undo).padding(.trailing, Metrics.spacingL)
+                    }
+                } else if items.isEmpty {
+                    line("No test browsers, npx installs, or old Claude Code versions on this Mac.")
+                } else {
+                    let sorted = items.sorted { $0.bytes > $1.bytes }
+                    ForEach(showsAll ? sorted : Array(sorted.prefix(Self.limit))) { LeftoverRow(cleanup: cleanup, item: $0) }
+                    if items.count > Self.limit {
+                        Button(showsAll ? "Show Fewer" : "Show All \(items.count)") { showsAll.toggle() }
+                            .buttonStyle(.link)
+                            .prose(12)
+                            .cardRow()
                     }
                 }
             }
-            .font(.callout)
         }
         .task {
             await cleanup.scanLeftovers()
@@ -46,36 +59,17 @@ struct CleanupLeftoversCard: View {
         }
     }
 
-    @ViewBuilder
-    private func content(_ items: [LeftoverItem]) -> some View {
-        let total = items.reduce(0) { $0 + $1.bytes }
-        let selected = cleanup.selectedLeftovers
-        let selectedBytes = selected.reduce(0) { $0 + $1.bytes }
+    private var note: String? {
+        let bytes = cleanup.selectedLeftovers.reduce(Int64(0)) { $0 + $1.bytes }
+        return bytes > 0 ? "\(Self.bytes(bytes)) selected" : nil
+    }
 
-        Text("Your agents' tools have downloaded \(Self.bytes(total)). \(Self.bytes(selectedBytes)) of it is selected below.")
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-
-        ForEach(LeftoverKind.allCases) { kind in
-            let group = items.filter { $0.kind == kind }
-            if !group.isEmpty {
-                CleanupLeftoverGroup(kind: kind, items: group)
-            }
-        }
-
-        HStack(spacing: Metrics.spacingM) {
-            Button("Move \(selected.count) to Trash", systemImage: "trash") { isConfirming = true }
-                .buttonStyle(.glass)
-                .disabled(selected.isEmpty || cleanup.isRemovingLeftovers)
-            if cleanup.isRemovingLeftovers {
-                ProgressView()
-                    .controlSize(.small)
-            }
-        }
+    private func line(_ text: String) -> some View {
+        Text(text).prose(13).foregroundStyle(Palette.inkSecondary).cardRow()
     }
 
     static func bytes(_ count: Int64) -> String {
-        count.formatted(.byteCount(style: .file))
+        count.formatted(.byteCount(style: .file, spellsOutZero: false))
     }
 
     private func remove() {
@@ -84,5 +78,24 @@ struct CleanupLeftoversCard: View {
 
     private func undo() {
         Task { await cleanup.undoLeftovers() }
+    }
+}
+
+private struct LeftoverRow: View {
+    let cleanup: CleanupStore
+    let item: LeftoverItem
+
+    var body: some View {
+        HStack(spacing: Metrics.spacingM) {
+            Toggle(item.title, isOn: Binding { cleanup.isSelected(item) } set: { _ in cleanup.toggle(item) })
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+            RowLabel(title: item.title, detail: "\(item.kind.title) · \(item.detail)")
+            RowValue(text: CleanupLeftoversCard.bytes(item.bytes))
+        }
+        .cardRow(vertical: 8)
+        .contentShape(.rect)
+        .onTapGesture { cleanup.toggle(item) }
+        .help(item.kind.explanation)
     }
 }

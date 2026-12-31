@@ -2,8 +2,13 @@ import SwiftUI
 
 struct CloveCommands: Commands {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // From here, not the window: Clove can start without one, and still
+        // has to be able to open it.
+        let _ = LibraryWindowTracker.shared.registerOpenWindow { openWindow(id: CloveWindowID.library) }
+
         CommandGroup(replacing: .newItem) {
             Button("New Skill…", systemImage: "doc.badge.plus") {
                 WindowBridge.shared.showLibraryWindow()

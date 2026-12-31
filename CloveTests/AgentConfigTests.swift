@@ -3,96 +3,72 @@ import Testing
 @testable import Clove
 
 struct AgentConfigTests {
-    private let file = URL(filePath: "/tmp/config.json")
-
-    @Test func readsMCPServersWithoutSecrets() {
-        let json = #"""
-        {"mcpServers": {
-          "github": {"command": "npx", "args": ["-y", "server-github", "--token", "ghp_abcdefghijklmnopqrstuvwxyz0123456789"], "env": {"GITHUB_TOKEN": "ghp_secretvalue1234567890"}},
-          "figma": {"url": "https://mcp.figma.com/mcp?key=sk-live-123456789", "headers": {"Authorization": "Bearer abc"}},
-          "old": {"command": "node", "disabled": true}
-        }}
-        """#
-        let servers = MCPConfigParser.servers(inJSON: Data(json.utf8), file: file, agent: .cursor, scope: .global)
-        #expect(servers.map(\.name) == ["figma", "github", "old"])
-
-        let everything = servers.flatMap(\.details).map(\.value).joined(separator: " ") + servers.map(\.summary).joined()
-        #expect(!everything.contains("ghp_"))
-        #expect(!everything.contains("sk-live"))
-        #expect(!everything.contains("Bearer abc"))
-        #expect(everything.contains("GITHUB_TOKEN"))
-        #expect(servers[2].summary == "Turned off")
+    private func makeHome(_ files: [String: String]) throws -> URL {
+        let home = URL.temporaryDirectory.appending(path: "clove-config-\(UUID().uuidString)")
+        for (path, text) in files {
+            let file = home.appending(path: path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+        return home
     }
 
-    @Test func readsCodexTOMLServers() {
-        let toml = """
-        notify = ["say", "done"]
+    /// Activity labels a running server with the name it was configured under.
+    @Test func findsConfiguredServersInEveryFormat() async throws {
+        let home = try makeHome([
+            ".cursor/mcp.json": #"{"mcpServers": {"github": {"command": "npx", "args": ["-y", "server-github"]}, "figma": {"url": "https://mcp.figma.com"}}}"#,
+            ".codex/config.toml": """
+            notify = ["say", "done"]
 
-        [mcp_servers.node_repl]
-        command = "node"
-        args = ["repl.js"]
+            [mcp_servers."Node REPL"]
+            command = "node"
+            args = ["repl.js"]
 
-        [mcp_servers.node_repl.env]
-        API_KEY = "secret"
+            [mcp_servers."Node REPL".env]
+            API_KEY = "secret"
+            """,
+            ".claude.json": #"{"mcpServers": {"runner": {"command": "/opt/runner"}}, "projects": {"/x/app": {"mcpServers": {"app-db": {"command": "uvx", "args": ["db-mcp"]}}}}}"#,
+            "Developer/app/.mcp.json": #"{"mcpServers": {"browser": {"command": "npx", "args": ["@playwright/mcp@latest"]}}}"#,
+            "Developer/broken/.mcp.json": "not json",
+        ])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let scanner = AgentConfigScanner(home: home)
+        let projects = scanner.projects(in: [home.appending(path: "Developer")])
+        #expect(Set(projects.map(\.lastPathComponent)) == ["app", "broken"])
 
-        [mcp_servers."Figma — Station"]
-        url = "https://example.com/mcp"
-
-        [features]
-        web = true
-        """
-        let servers = MCPConfigParser.servers(inTOML: toml, file: file, scope: .global)
-        #expect(servers.map(\.name) == ["Figma — Station", "node_repl"])
-        let repl = servers[1].details.map(\.value).joined(separator: " ")
-        #expect(repl.contains("node repl.js"))
-        #expect(repl.contains("API_KEY"))
-        #expect(!repl.contains("secret"))
-
-        let hooks = HookConfigParser.codexNotify(inTOML: toml, file: file)
-        #expect(hooks.first?.summary == "say done")
+        let servers = await scanner.knownServers(projects: projects)
+        // Home folder first, then projects. Servers reached by URL have no process.
+        #expect(servers.map(\.name) == ["github", "Node REPL", "runner", "app-db", "browser"])
+        #expect(servers.map(\.signature) == ["server-github", "repl.js", "/opt/runner", "db-mcp", "@playwright/mcp@latest"])
     }
 
-    @Test func readsClaudeHooksAndPermissions() {
-        let json = #"""
-        {"hooks": {"PostToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "/nonexistent/format.sh"}]}]},
-         "permissions": {"allow": ["Bash(npm test:*)"], "deny": ["Read(.env)"]}}
-        """#
-        let hooks = HookConfigParser.claudeHooks(inJSON: Data(json.utf8), file: file, scope: .global)
-        #expect(hooks.count == 1)
-        #expect(hooks[0].name == "Post Tool Use · Edit|Write")
-        #expect(hooks[0].problem != nil)
+    /// Cleanup suggests commands and subagents nobody has used in a while.
+    @Test func suggestsUnusedCommandsAndSubagents() async throws {
+        let home = try makeHome([
+            ".claude/commands/review.md": "---\ndescription: Review the diff\n---\nLook for bugs.",
+            ".claude/commands/git/ship.md": "Push the branch.",
+            ".claude/agents/tester.md": "---\nname: test-writer\ndescription: Writes tests\n---\n",
+            ".claude/agents/notes.txt": "ignored",
+        ])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let commands = await AgentConfigScanner(home: home).commands()
+        #expect(Set(commands.map(\.usageKey)) == ["review", "git:ship", "agent:test-writer"])
 
-        let permissions = PermissionsParser.permissions(inJSON: Data(json.utf8), file: file, scope: .global)
-        #expect(permissions.map(\.summary) == ["Allowed", "Blocked"])
-    }
+        let review = try #require(commands.first { $0.name == "review" })
+        // "Always keep" saves these ids, so their shape has to stay.
+        #expect(review.id == "commands:" + review.fileURL.path(percentEncoded: false))
+        #expect(review.tokens > 0)
 
-    @Test func readsCursorHooks() {
-        let json = #"{"version": 1, "hooks": {"afterFileEdit": [{"command": "echo hi"}]}}"#
-        let hooks = HookConfigParser.cursorHooks(inJSON: Data(json.utf8), file: file, scope: .project("app"))
-        #expect(hooks.map(\.name) == ["After File Edit"])
-        #expect(hooks[0].problem == nil)
-    }
-
-    @Test func readsHookProgramsWithSpaces() {
-        #expect(HookConfigParser.firstWord(of: #""/Applications/My App.app/run" --fast"#) == "/Applications/My App.app/run")
-        #expect(HookConfigParser.firstWord(of: "./format.sh --all") == "./format.sh")
-        let folder = URL.temporaryDirectory.appending(path: "Clove Hook \(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let program = folder.appending(path: "notify")
-        FileManager.default.createFile(atPath: program.path(percentEncoded: false), contents: Data())
-
-        let toml = "notify = [\"\(program.path(percentEncoded: false))\", \"done\"]"
-        let hooks = HookConfigParser.codexNotify(inTOML: toml, file: file)
-        #expect(hooks.count == 1)
-        #expect(hooks.first?.problem == nil)
-    }
-
-    @Test func describesCursorRuleTriggers() {
-        #expect(MarkdownResourceParser.ruleTrigger(["alwaysapply": "true"]) == "Always")
-        #expect(MarkdownResourceParser.ruleTrigger(["globs": "*.swift"]) == "When matching files are open")
-        #expect(MarkdownResourceParser.ruleTrigger(["description": "Use for tests"]) == "When the agent decides it's relevant")
-        #expect(MarkdownResourceParser.ruleTrigger([:]) == "Only when mentioned")
+        let later = Date.now.addingTimeInterval(60 * 86_400)
+        let candidates = CleanupCandidate.candidates(
+            in: [], commands: commands,
+            lastUsed: ["git:ship": later.addingTimeInterval(-86_400)],
+            window: .month, now: later
+        )
+        #expect(candidates.map(\.displayName) == ["/review", "test-writer"])
+        #expect(candidates.map(\.kindTitle) == ["Command", "Subagent"])
+        // Just added: no chance to be used yet.
+        #expect(CleanupCandidate.candidates(in: [], commands: commands, lastUsed: [:], window: .month).isEmpty)
     }
 
     @Test func masksCredentialsInCommandLines() {
@@ -101,16 +77,8 @@ struct AgentConfigTests {
         #expect(SecretRedactor.redact("npx -y @scope/server /Users/me/project") == "npx -y @scope/server /Users/me/project")
     }
 
-    @Test func tracksSubagentsAndRealMCPCalls() {
-        let transcript = #"""
-        {"tools":[{"name":"mcp__listed__tool","description":"only listed"}]}
-        {"type":"tool_use","id":"toolu_1","name":"mcp__Figma__get_design","input":{}}
-        {"type":"tool_use","id":"toolu_2","name":"Task","input":{"subagent_type":"code-reviewer"}}
-        """#
-        let names = AgentUsageScanner.skillNames(in: Data(transcript.utf8))
-        #expect(names.contains("mcp:figma"))
-        #expect(!names.contains("mcp:listed"))
-        #expect(names.contains("agent:code-reviewer"))
-        #expect(AgentResource.normalizedServerName("Figma — Station") == "figma___station")
+    @Test func tracksSubagents() {
+        let transcript = #"{"type":"tool_use","id":"toolu_2","name":"Task","input":{"subagent_type":"code-reviewer"}}"#
+        #expect(AgentUsageScanner.skillNames(in: Data(transcript.utf8)).contains("agent:code-reviewer"))
     }
 }

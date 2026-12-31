@@ -1,16 +1,23 @@
 import AppKit
 
-/// Every part of Clove in one menu, the way the sidebar has them. Opened by
-/// a right click on the notch, or on the menu bar icon.
+/// Clove's menu, short like any menu bar app's: search, the panel, your tools,
+/// and the rest under More. Opened by the menu bar icon, or a right click on
+/// the notch.
 @MainActor
 final class CloveMenu: NSObject, NSMenuDelegate {
+    var onSearch: () -> Void = {}
     var onOpenPanel: () -> Void = {}
+    var onToggleIcons: () -> Void = {}
     var onShow: (SidebarItem) -> Void = { _ in }
     var onSettings: () -> Void = {}
     var onCheckForUpdates: () -> Void = {}
     var onQuit: () -> Void = {}
-    /// Read when the menu opens, so the shortcut shown is always the current one.
+    /// These are read when the menu opens, so what it shows is always current.
+    var searchShortcut: () -> KeyChord? = { nil }
     var panelShortcut: () -> KeyChord? = { nil }
+    var shortcuts: () -> [MenuBarShortcut] = { [] }
+    /// Whether the hidden icons are out of sight, or nil with the arrow off.
+    var iconsAreHidden: () -> Bool? = { nil }
     /// Small counts beside a row, like the sidebar's badges.
     var badge: (SidebarItem) -> String? = { _ in nil }
 
@@ -33,28 +40,25 @@ final class CloveMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        let panel = add("Open Panel", symbol: "magnifyingglass", to: menu, action: #selector(openPanel))
-        // The global shortcut, drawn by AppKit on the right like any menu shortcut.
-        if let chord = panelShortcut(), let key = chord.menuKeyEquivalent {
-            panel.keyEquivalent = key
-            panel.keyEquivalentModifierMask = chord.modifiers.cocoaFlags
-        }
+        let search = add("Search Clove…", symbol: "magnifyingglass", to: menu, action: #selector(openSearch))
+        show(searchShortcut(), on: search)
+        let panel = add("Open Panel", symbol: "macwindow", to: menu, action: #selector(openPanel))
+        show(panelShortcut(), on: panel)
 
-        for group in Self.places {
-            menu.addItem(.separator())
-            for (title, symbol, destination) in group {
-                show(title, symbol: symbol, destination: destination, in: menu)
-            }
-        }
-
+        let pages = ClovePage.menu(for: shortcuts())
         menu.addItem(.separator())
-        menu.addItem(submenu("Context", symbol: "text.document", kinds: ResourceKind.contextKinds))
-        let tools = submenu("Tools & Access", symbol: "wrench.and.screwdriver", kinds: ResourceKind.toolKinds)
-        tools.submenu?.addItem(.separator())
-        if let submenu = tools.submenu {
-            show("Secrets", symbol: "key", destination: .secrets, in: submenu)
+        pages.main.forEach { show($0, in: menu) }
+        let more = NSMenu()
+        more.autoenablesItems = false
+        pages.more.forEach { show($0, in: more) }
+        let entry = menu.addItem(withTitle: "More", action: nil, keyEquivalent: "")
+        entry.image = NSImage(systemSymbolName: "ellipsis", accessibilityDescription: nil)
+        entry.submenu = more
+
+        if let hidden = iconsAreHidden() {
+            menu.addItem(.separator())
+            add(hidden ? "Show Hidden Icons" : "Hide Icons", symbol: hidden ? "chevron.left" : "chevron.right", to: menu, action: #selector(toggleIcons))
         }
-        menu.addItem(tools)
 
         menu.addItem(.separator())
         let settings = add("Settings…", symbol: "gearshape", to: menu, action: #selector(openSettings))
@@ -65,36 +69,17 @@ final class CloveMenu: NSObject, NSMenuDelegate {
         quit.keyEquivalent = "q"
     }
 
-    /// Grouped as the sidebar is: home, this Mac, then skills.
-    private static let places: [[(String, String, SidebarItem)]] = [
-        [("Home", "house", .home)],
-        [
-            ("Activity", "waveform.path.ecg", .running),
-            ("Storage", "internaldrive", .storage),
-        ],
-        [
-            ("Skills", "square.stack.3d.up", .library(.all)),
-            ("Discover", "safari", .discover),
-            ("Cleanup", "leaf", .cleanup),
-        ],
-    ]
-
-    private func submenu(_ title: String, symbol: String, kinds: [ResourceKind]) -> NSMenuItem {
-        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        parent.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        let submenu = NSMenu(title: title)
-        submenu.autoenablesItems = false
-        for kind in kinds {
-            show(kind.title, symbol: kind.symbolName, destination: .resources(kind), in: submenu)
-        }
-        parent.submenu = submenu
-        return parent
+    /// A global shortcut, drawn by AppKit on the right like any menu shortcut.
+    private func show(_ chord: KeyChord?, on entry: NSMenuItem) {
+        guard let chord, let key = chord.menuKeyEquivalent else { return }
+        entry.keyEquivalent = key
+        entry.keyEquivalentModifierMask = chord.modifiers.cocoaFlags
     }
 
-    private func show(_ title: String, symbol: String, destination: SidebarItem, in menu: NSMenu) {
-        let entry = add(title, symbol: symbol, to: menu, action: #selector(showDestination(_:)))
-        entry.representedObject = MenuDestination(destination)
-        if let badge = badge(destination) {
+    private func show(_ page: ClovePage, in menu: NSMenu) {
+        let entry = add(page.title, symbol: page.symbol, to: menu, action: #selector(showDestination(_:)))
+        entry.representedObject = MenuDestination(page.destination)
+        if let badge = badge(page.destination) {
             entry.badge = NSMenuItemBadge(string: badge)
         }
     }
@@ -110,6 +95,16 @@ final class CloveMenu: NSObject, NSMenuDelegate {
     }
 
     // MARK: - Actions
+
+    @objc
+    private func openSearch() {
+        onSearch()
+    }
+
+    @objc
+    private func toggleIcons() {
+        onToggleIcons()
+    }
 
     @objc
     private func openPanel() {

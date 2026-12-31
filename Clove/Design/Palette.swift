@@ -6,13 +6,13 @@ import SwiftUI
 /// means something (icons, marks, links). Values mirror clove-web/src/styles.css.
 enum Palette {
     // Neutrals on one hue (265°) with a whisper of chroma, so greys stay cool
-    // and even. Dark mode sits at L 0.235 like native Mac content areas, not
-    // near-black. Every text token clears WCAG AA (4.5:1) on every surface it
+    // and even. Dark mode is a cool charcoal, a step under native Mac
+    // content areas. Every text token clears WCAG AA (4.5:1) on every surface it
     // sits on; tertiary is decorative (placeholders, chevrons) and clears 3:1.
-    static let background = Color.oklch(light: (0.985, 0.002, 265), dark: (0.235, 0.004, 265))
-    /// A panel: the raised, brightest surface, set inside a card.
-    static let surface = Color.oklch(light: (1, 0, 0), dark: (0.3, 0.004, 265))
-    /// A card: the soft surface panels sit on.
+    static let background = Color.oklch(light: (0.975, 0.002, 265), dark: (0.195, 0.005, 275))
+    /// A card: one step off the page, held by its hairline ring.
+    static let surface = Color.oklch(light: (1, 0, 0), dark: (0.225, 0.005, 275))
+    /// A soft fill behind mockups and small tiles.
     static let surfaceMuted = Color.oklch(light: (0.965, 0.003, 265), dark: (0.262, 0.004, 265))
     static let surfaceSunken = Color.oklch(light: (0.945, 0.003, 265), dark: (0.215, 0.004, 265))
     /// 17:1 on paper, 15:1 on the dark page.
@@ -29,17 +29,11 @@ enum Palette {
     static let destructive = Color(hex: 0xE5484D)
 
     /// The card's hairline ring, drawn as a stroke.
-    static let ring = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.06, darkOpacity: 0.06)
-
-    /// Graphite chrome, the same in both themes: toolbars, the storage instrument.
-    enum Chrome {
-        static let fill = Color(hex: 0x1B1C1F)
-        static let raised = Color(hex: 0x2A2B30)
-        static let ink = Color(hex: 0xF4F4F5)
-        static let muted = Color(hex: 0xF4F4F5).opacity(0.6)
-        static let faint = Color(hex: 0xF4F4F5).opacity(0.32)
-        static let lift = Color.white.opacity(0.075)
-    }
+    static let ring = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.1, darkOpacity: 0.09)
+    static let hover = ink.opacity(0.04)
+    static let selection = accent.opacity(0.14)
+    /// The empty part of a level or bar.
+    static let track = ink.opacity(0.09)
 
     /// Vivid hues for icons and marks only, deeper on paper so they keep their contrast.
     enum Vivid {

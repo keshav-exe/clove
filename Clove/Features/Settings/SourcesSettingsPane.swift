@@ -15,7 +15,7 @@ struct SourcesSettingsPane: View {
                 SettingsRow(title: "Skills indexed", subtitle: "Across every folder below", symbol: "square.stack.3d.up.fill", tint: Palette.Vivid.blue) {
                     HStack(spacing: 10) {
                         if model.isScanning {
-                            ProgressView().controlSize(.small)
+                            Loader()
                         } else {
                             Text(model.catalog.count.formatted())
                                 .font(.title3.weight(.semibold))

@@ -16,9 +16,7 @@ struct MarketplaceSkillView: View {
 
                 switch detailState {
                 case .idle, .loading:
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity, minHeight: 120)
+                    LoadingState(title: "Fetching the skill…").frame(minHeight: 160)
                 case .failed(let message):
                     ContentUnavailableView {
                         Label("Couldn't Load Skill", systemImage: "exclamationmark.triangle")

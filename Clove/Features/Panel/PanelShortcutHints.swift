@@ -3,22 +3,14 @@ import SwiftUI
 struct PanelShortcutHints: View {
     @Environment(AppModel.self) private var model
 
-    private var hasSelection: Bool {
-        !model.selectedSkills.isEmpty
-    }
-
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
             hint(keys: ["↑↓"], label: "move")
             hint(keys: ["↩"], label: "insert")
             hint(keys: ["⌥↩"], label: "copy")
 
             if !model.pinnedGroups.isEmpty {
                 hint(keys: ["⇥"], label: "groups")
-            }
-
-            if model.selectedSkill.map({ !model.tags(for: $0).isEmpty }) == true || model.activeTag != nil {
-                hint(keys: ["⌘⇧C"], label: "copy group")
             }
 
             Spacer(minLength: 0)
@@ -30,9 +22,7 @@ struct PanelShortcutHints: View {
                     .fixedSize()
             }
         }
-        .opacity(hasSelection ? 1 : 0.55)
-        .padding(.horizontal, Metrics.spacingM)
-        .padding(.vertical, 7)
+        .islandPadding()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
     }
@@ -49,20 +39,20 @@ struct PanelShortcutHints: View {
     }
 
     private func hint(keys: [String], label: String) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 5) {
             ForEach(keys, id: \.self) { key in
                 Text(key)
-                    .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.85))
                     .fixedSize()
-                    .padding(.horizontal, 3)
-                    .padding(.vertical, 1)
-                    .background(.fill.tertiary, in: .rect(cornerRadius: 4, style: .continuous))
+                    .padding(.horizontal, 5)
+                    .frame(minWidth: 18, minHeight: 17)
+                    .background(.primary.opacity(0.1), in: .rect(cornerRadius: 4, style: .continuous))
             }
 
             Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: true, vertical: false)
                 .lineLimit(1)
         }

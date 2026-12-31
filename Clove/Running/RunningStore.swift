@@ -13,24 +13,34 @@ final class RunningStore {
     /// Apps and commands by what they cost, busiest first. Empty until two
     /// looks apart, since processor use is a difference between them.
     private(set) var activity: [AppActivity] = []
+    /// Each app's last looks at the processor, oldest first.
+    private(set) var cpuHistory: [AppActivity.ID: [Double]] = [:]
+    static let cpuHistoryCapacity = 24
     @ObservationIgnored private var previous: ProcessSample?
 
-    func refresh(known: [RunningScanner.KnownServer]) async {
+    /// `includesActivity: false` skips working out what each app costs, for
+    /// looks nobody is watching. The sample is kept either way, so the first
+    /// watched look already has something to compare with.
+    func refresh(known: [RunningScanner.KnownServer], includesActivity: Bool = true) async {
         if processes.value == nil {
             processes = .loading
         }
         let scan = await RunningScanner.scan(known: known)
         let found = scan.processes
         processes = .loaded(found)
-        let next = ActivityReport.build(
-            current: scan.sample,
-            previous: previous,
-            apps: Self.dockApps(),
-            ownPID: getpid(),
-            folder: ProcessMonitor.workingFolder(of:)
-        )
+        if includesActivity {
+            let next = ActivityReport.build(
+                current: scan.sample,
+                previous: previous,
+                apps: Self.dockApps(),
+                ownPID: getpid(),
+                folder: ProcessMonitor.workingFolder(of:)
+            )
+            if next != activity { activity = next }
+            // Rebuilt from what's running, so apps that quit don't pile up.
+            cpuHistory = Dictionary(next.map { ($0.id, (cpuHistory[$0.id] ?? []).suffix(Self.cpuHistoryCapacity - 1) + [$0.cpu]) }) { first, _ in first }
+        }
         previous = scan.sample
-        if next != activity { activity = next }
         stopping = stopping.filter { pid in found.contains { $0.pid == pid } }
         if let selection, !found.contains(where: { $0.pid == selection }) {
             self.selection = nil

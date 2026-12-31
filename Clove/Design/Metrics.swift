@@ -16,12 +16,11 @@ enum Metrics {
     /// Wide enough for a skill name, two lines of description, and badges
     /// without truncating the common case.
     static let listMinWidth: Double = 300
-    static let listIdealWidth: Double = 340
     static let detailMinWidth: Double = 380
     /// The page beside the sidebar, before an inspector opens.
     static let pageMinWidth: Double = 440
     /// Overview pages read at this width and centre past it.
-    static let pageMaxWidth: Double = 860
+    static let pageMaxWidth: Double = 800
 
     static let settingsWidth: Double = 580
     static let settingsHeight: Double = 520
@@ -30,8 +29,11 @@ enum Metrics {
     static let onboardingWidth: Double = 640
     static let onboardingHeight: Double = 580
 
+    /// The island's sides and bottom edge, clear of its round corners.
+    static let islandInset: Double = 18
+    /// Under the tab strip, and on both sides of every hairline in the island.
+    static let islandGap: Double = 12
     static let panelRadius: Double = 16
-    static let rowRadius: Double = 7
     static let tileRadius: Double = 6
     static let controlRadius: Double = 8
     static let suggestionMenuMaxHeight: Double = 196
@@ -44,9 +46,9 @@ enum Metrics {
     static let spacingM: Double = 12
     static let spacingL: Double = 16
     static let spacingXL: Double = 24
+    /// Between a page's cards.
+    static let sectionSpacing: Double = 32
 
     static let rowPaddingHorizontal: Double = 8
     static let rowPaddingVertical: Double = 5
-
-    static let headerTracking: Double = 0.6
 }

@@ -29,6 +29,8 @@ final class FloatingPanel: NSPanel {
         // tears the panel down before it can appear when the click on the status
         // item does not hand us activation.
         hidesOnDeactivate = false
+        // Hiding Clove (⌘H) hides its windows, not the panel.
+        canHide = false
         isReleasedWhenClosed = false
         isOpaque = false
         backgroundColor = .clear

@@ -281,6 +281,7 @@ final class NotchController {
     private func focus() {
         stopWatchingPeek()
         notch.isFocused = true
+        window.takesKeyboard = true
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -290,6 +291,7 @@ final class NotchController {
         let wasFocused = notch.isFocused
         let wasOpen = notch.phase == .open
         notch.isFocused = false
+        window.takesKeyboard = false
         if notch.phase != .collapsed {
             notch.phase = .collapsed
         }

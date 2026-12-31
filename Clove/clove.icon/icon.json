@@ -1,7 +1,15 @@
 {
-  "fill" : {
-    "automatic-gradient" : "display-p3:0.5,0.5,0.5,1.0"
-  },
+  "fill-specializations" : [
+    {
+      "value" : {
+        "automatic-gradient" : "display-p3:0.5,0.5,0.5,1.0"
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : "system-dark"
+    }
+  ],
   "groups" : [
     {
       "hidden" : false,
@@ -34,7 +42,7 @@
             },
             {
               "appearance" : "dark",
-              "value" : "bg-dark.png"
+              "value" : "clear.png"
             },
             {
               "appearance" : "tinted",

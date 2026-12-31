@@ -11,6 +11,9 @@ struct CloveApp: App {
                 .environment(appDelegate.updates)
         }
         .defaultSize(width: 1240, height: 780)
+        // AppDelegate opens it, unless Clove started by itself at login.
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
         .commands {
             CloveCommands(model: appDelegate.model)
         }

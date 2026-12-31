@@ -47,7 +47,7 @@ sed -i '' \
   -e "s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = $VERSION;/" \
   -e "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT_BUILD;/" \
   "$PROJECT"
-git commit -q -am "Release $VERSION" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git commit -q -am "Release $VERSION" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 echo "-> Version $VERSION ($NEXT_BUILD) committed"
 
 SIGN_ID="$SIGN_ID" NOTARIZE=1 NOTARY_PROFILE="$NOTARY_PROFILE" ./tools/MakeDMG.sh

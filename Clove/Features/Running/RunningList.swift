@@ -11,15 +11,14 @@ struct RunningList: View {
         let kinds = RunningProcess.Kind.allCases
 
         ListPage(selection: $running.selection, order: kinds.flatMap { running.items(of: $0).map(\.id) }) {
-            PageHeader(title: "Activity", summary: "What's running on your Mac and what it's costing. Quit or stop anything you're done with.")
-
-            MacStatusTile()
-            ActivitySection()
+            PageHeader(title: "Activity")
+            SystemCharts(history: model.macCare.healthHistory, readings: [.processor, .memory])
+            ActivitySection(groups: running.activity, running: running)
 
             ForEach(kinds, id: \.self) { kind in
                 let items = running.items(of: kind)
                 if !items.isEmpty {
-                    ListSection(title: kind.title, note: items.count.formatted()) {
+                    Card(title: kind.title, note: items.count.formatted()) {
                         ForEach(items) { process in
                             SelectableRow(id: process.id, selection: $running.selection) {
                                 RunningRow(process: process, isStopping: running.stopping.contains(process.pid))
@@ -32,24 +31,11 @@ struct RunningList: View {
             ContainersSection()
         }
         .navigationTitle("Activity")
-        .overlay {
-            switch running.processes {
-            case .idle, .loading:
-                ProgressView()
-                    .controlSize(.small)
-            case .loaded(let processes) where processes.isEmpty && model.containers.containers.isEmpty && running.activity.isEmpty:
-                CalmEmptyState(
-                    title: "Nothing running",
-                    message: "Agent sessions, the MCP servers they start, dev servers, and the ports apps keep open show up here. Clove checks every few seconds."
-                ) {
-                    RunningArt()
-                }
-            default:
-                EmptyView()
-            }
-        }
         .whileWindowVisible {
             await running.watch { model.knownServers }
+        }
+        .whileWindowVisible {
+            await model.macCare.watchHealth()
         }
         .whileWindowVisible {
             await model.containers.watch()

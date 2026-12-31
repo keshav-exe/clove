@@ -4,7 +4,10 @@ import AppKit
 /// its own; the island inside it does. Mouse events pass straight through
 /// everywhere except the island, which the controller keeps up to date.
 final class NotchWindow: NSPanel {
-    override var canBecomeKey: Bool { true }
+    /// Only while the island is open and focused. Otherwise closing Clove's
+    /// window would hand the keyboard to an island you can't see.
+    var takesKeyboard = false
+    override var canBecomeKey: Bool { takesKeyboard }
     override var canBecomeMain: Bool { false }
 
     init() {
@@ -24,6 +27,8 @@ final class NotchWindow: NSPanel {
         // would outline the whole canvas.
         hasShadow = false
         hidesOnDeactivate = false
+        // Hiding Clove (⌘H) hides its windows, not the notch.
+        canHide = false
         isReleasedWhenClosed = false
         isMovable = false
         ignoresMouseEvents = true

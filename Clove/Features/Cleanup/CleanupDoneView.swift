@@ -6,27 +6,16 @@ struct CleanupDoneView: View {
     let dismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.spacingS) {
-            Label("Cleaned up", systemImage: "checkmark.circle.fill")
-                .font(.headline)
-                .foregroundStyle(Palette.mint)
-
-            Text(result.tokens, format: .number)
-                .font(.system(size: 64, weight: .semibold, design: .rounded))
-
-            Text("tokens back in every agent session. \(result.count) skills are in the Trash.")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        Card {
+            HStack(spacing: Metrics.spacingS) {
+                Headline(
+                    value: "\(result.tokens.formatted()) tokens back",
+                    detail: "in every agent session. \(result.count) skill\(result.count == 1 ? " is" : "s are") in the Trash."
+                )
+                Button("Undo", action: undo).keyboardShortcut("z")
+                Button("Done", action: dismiss)
+            }
+            .cardRow(vertical: Metrics.spacingL)
         }
-
-        HStack(spacing: Metrics.spacingS) {
-            Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
-                .buttonStyle(.glass)
-                .keyboardShortcut("z")
-            Button("Done", action: dismiss)
-                .buttonStyle(.glass)
-        }
-        .controlSize(.large)
     }
 }

@@ -51,9 +51,9 @@ final class CleanupStore {
         usage = .loaded(await scanner.scan())
     }
 
-    func candidates(in catalog: [CatalogEntry], resources: [AgentResource]) -> [CleanupCandidate] {
+    func candidates(in catalog: [CatalogEntry], commands: [AgentCommand]) -> [CleanupCandidate] {
         guard let report = usage.value else { return [] }
-        return CleanupCandidate.candidates(in: catalog, resources: resources, lastUsed: report.lastUsed, window: window)
+        return CleanupCandidate.candidates(in: catalog, commands: commands, lastUsed: report.lastUsed, window: window)
             .filter { !alwaysKept.contains($0.id) }
     }
 
@@ -86,7 +86,7 @@ final class CleanupStore {
         for candidate in chosen {
             switch candidate.item {
             case .skill(let entry): entries.append(entry)
-            case .resource(let resource): files.append(resource.fileURL)
+            case .command(let command): files.append(command.fileURL)
             }
         }
 

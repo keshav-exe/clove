@@ -9,8 +9,7 @@ struct DiscoverListStatus: View {
     var body: some View {
         switch state {
         case .idle, .loading:
-            ProgressView()
-                .controlSize(.small)
+            LoadingState(title: "Asking skills.sh…")
         case .failed(let message):
             ContentUnavailableView {
                 Label("Can't Reach skills.sh", systemImage: "wifi.exclamationmark")

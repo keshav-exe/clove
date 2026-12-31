@@ -9,8 +9,7 @@ struct SkillUpdateRow: View {
     var body: some View {
         HStack(spacing: Metrics.spacingS) {
             if let phase = manager.phase(for: name) {
-                ProgressView()
-                    .controlSize(.small)
+                Loader()
                 Text(phase == .removing ? "Removing…" : "Updating…")
                     .foregroundStyle(.secondary)
             } else if manager.hasUpdate(name) {
@@ -20,8 +19,7 @@ struct SkillUpdateRow: View {
                 Text("A newer version is on GitHub.")
                     .foregroundStyle(.secondary)
             } else if manager.isCheckingUpdates {
-                ProgressView()
-                    .controlSize(.small)
+                Loader()
                 Text("Checking for updates…")
                     .foregroundStyle(.secondary)
             } else if let checked = manager.lastUpdateCheck {

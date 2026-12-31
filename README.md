@@ -4,25 +4,25 @@
 
 # Clove
 
-**Everything your AI agents load, in one native Mac app.**
+**Your agents' skills and your Mac's upkeep, in one native app.**
 
-Skills, instruction files, rules, commands, subagents, MCP servers, hooks, permissions, and the API keys they need, across Claude Code, Cursor, and Codex. Find new skills on [skills.sh](https://skills.sh), see what each agent is set up with, clean out what you don't use, and see what's filling your disk.
+Every skill across Claude Code, Cursor, and Codex in one place. Find new ones on [skills.sh](https://skills.sh), clean out what you don't use, see what your agents left running, and see what's filling your disk.
 
 ```bash
 curl -fsSL https://github.com/keshav-exe/clove/releases/latest/download/install.sh | bash
 ```
 
-[**Download for Mac**](https://github.com/keshav-exe/clove/releases/latest) · [Website](https://clove.kshv.me) · [What's new in 3.2](https://github.com/keshav-exe/clove/releases/tag/v3.2)
+[**Download for Mac**](https://github.com/keshav-exe/clove/releases/latest) · [Website](https://clove.kshv.me) · [What's new in 4.2](https://github.com/keshav-exe/clove/releases/tag/v4.2)
 
 Open source · MIT · Free · No account · macOS 26
 
-<img src="docs/screenshots/framed/home.png" alt="Clove's Home: what needs a look, and cards for skills, running agents, cleanup, and context" />
+<img src="docs/screenshots/framed/home.png" alt="Clove's Home: what needs a look, and cards for skills, running agents, and cleanup" />
 
 </div>
 
 ## Home
 
-One page with what needs a look right now: skills you never use, leftovers agents downloaded and forgot, old session history, keys sitting in plain text. Trending skills from skills.sh sit beside it, one click from their page.
+One page with your key numbers, live processor and memory graphs, what needs a look right now, and what fills your disk. Every part opens its page.
 
 ## Quick access panel
 
@@ -46,21 +46,6 @@ Skills live in `~/.cursor`, `~/.claude`, plugins, and project folders. Clove fin
 - Install in one click, everywhere or into one project. Clove puts one copy in `.agents/skills` and links it into the agents you pick, the same layout as `npx skills add`
 - Check installed skills for updates and update them in place
 
-## Context and tools
-
-- **Instruction files:** `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, and Copilot instructions, globally and per project, with what each costs in context. Point several agents at one file and edit it once
-- **Rules:** Cursor rules (`.cursor/rules/*.mdc`, `.cursorrules`), Windsurf rules, and Copilot instruction files, with when each applies
-- **Commands and subagents** for Claude Code, Cursor, and Codex. Share one with another agent and Clove links it, so edits reach both
-- **MCP servers** from Claude Code, Cursor, Codex, Gemini, Claude Desktop, and Windsurf. Add one to another agent in a click. Environment variables and headers show names only
-- **Hooks** from Claude Code, Cursor, and Codex, with a warning when a hook's script is missing
-- **Permissions:** Claude Code's allow and deny rules per project
-
-## Secrets
-
-- Keep API keys in your login Keychain instead of `~/.zshenv`
-- Clove finds keys exported in plain text from your shell profiles and moves them, rewriting each line to read from the Keychain
-- Copy a shell line or an MCP-safe command for any key. macOS asks before handing it to anything but Clove
-
 ## Running
 
 <img src="docs/screenshots/framed/running.png" alt="Running agent sessions and MCP servers, with the folder, memory, and command for each" />
@@ -80,19 +65,35 @@ Your Docker containers are listed here too, from Docker Desktop, OrbStack, Colim
 
 ## Storage
 
-<img src="docs/screenshots/framed/storage.png" alt="Storage: the disk as a dithered bar by kind, with Developer called out and the biggest folders listed below" />
+<img src="docs/screenshots/framed/storage.png" alt="Storage: the disk as one bar by kind, with the biggest folders listed below" />
 
-Your disk as a live, dithered bar: apps, code and toolchains, photos, movies, documents, music, system data, caches, and the Trash, each in its own colour.
+Your disk as one bar, drawn to scale: apps, code and toolchains, photos, movies, documents, music, system data, caches, and the Trash, each in its own colour.
 
-- Rest on a part to see what's in it, like old simulators, `node_modules`, or agent history under Developer; click it to list its biggest items
+- Click a kind to list its biggest items, like old simulators, `node_modules`, or agent history under Developer
 - Clear caches in one step. They go to the Trash first, and Recently cleared puts any of it back until you empty the Trash. Caches for open apps and for macOS itself are left alone
 - Mark a folder Always Keep and it's never cleared or suggested again, in any future scan. Skills and commands in Cleanup work the same way
 - Empty the Trash, or move a big folder there from the list. Everything asks first, and whole agent folders like `~/.claude` are never offered
-- Scans run at low priority, a finished scan is remembered for 30 minutes, and the bar stops animating once it settles
+- Scans run at low priority, and a finished scan is remembered for 30 minutes
+
+## This Mac
+
+- **Health:** a score, and live graphs of the processor, memory, network and disk over the last three minutes, with every core, battery wear and uptime
+- **Explore Disk:** any folder as a map, where a bigger tile takes more space
+- **Clean:** caches, logs and build output that are safe to clear, found first and cleared when you say so
+- **Apps:** what each app takes, when you last used it, and everything to remove along with it
+- **Optimize:** macOS's own maintenance, for the tasks you pick
 
 ## Menu bar panel
 
-Pick the blocks your menu bar panel holds: Skills, Storage, Running, Cleanup, and Trending. Their tiles sit along the bottom of the panel, `⌘1` to `⌘5` switch between them, and Settings → General lists them too. The Storage block is the same live bar, at panel width. Right-click the menu bar icon for every section, with the panel shortcut shown the native way.
+Pick the blocks your menu bar panel holds: Skills, Storage, Running, Cleanup, and Trending. Their tiles sit along the bottom of the panel, `⌘1` to `⌘5` switch between them, and Settings → General lists them too. The Storage block is the same live bar, at panel width. Click the menu bar icon for a short menu: search, the panel, your tools, and everything else under More.
+
+Settings → Menu Bar tidies the rest of your menu bar. Turn on the arrow, ⌘-drag icons to the left of the divider, and they hide. Point at the empty part of the menu bar to peek at them, or click the arrow to keep them out. You can also give Clove's own tools, like Storage or Activity, an icon each.
+
+Press `⇧⌥Space` anywhere for the search bar. Type to find a skill, a group, a page or an action like Empty Trash, then press Return. `⌘1` to `⌘9` run a result directly, and `⌥Return` copies a skill instead of inserting it. Change the shortcut in Settings → Shortcuts.
+
+The notch also shows what's playing in any app or website, with play and skip. On macOS 27.3 and later, the same pane links to the System Settings switch that hides the Now Playing pill from the menu bar.
+
+Close the window with `⌘W` and Clove leaves the Dock and keeps running in the notch or menu bar. `⌘Q` quits it.
 
 To see a number at a glance, Settings → General → Beside the icon shows free space, dev servers, all servers, or containers next to the icon.
 
@@ -136,7 +137,7 @@ Xcode 26 and the macOS 26 SDK.
 To ship a release from a Mac with the Developer ID certificate:
 
 ```bash
-./tools/release.sh 3.2 docs/release-notes/3.2.md
+./tools/release.sh 4.2 docs/release-notes/4.2.md
 ```
 
 It bumps the version, builds and signs the app, notarizes the `.dmg`, tags the version, and publishes the GitHub release with the `.dmg`, `checksums.txt`, and `install.sh` attached, which is what the `curl` line above fetches. It needs `gh`, `create-dmg`, and a notary profile saved with `xcrun notarytool store-credentials AC_PASSWORD`.
@@ -151,9 +152,11 @@ Network calls: skills.sh and GitHub while you use Discover or install and update
 
 ## Credits
 
-Several 2.0 features came from [Ram (@ramxcodes)](https://x.com/ramxcodes/status/2113292890294423802): installing skills into one project, hooks and instruction files like AGENTS.md, sharing one setup across agents, and moving keys out of `~/.zshenv` into Secrets. Thank you.
+Clean, Apps, Optimize, Health and Explore Disk took inspiration from [Mole](https://github.com/tw93/Mole) by tw93. Thank you.
 
-<a href="https://x.com/ramxcodes/status/2113292890294423802"><img src="docs/ram-tweet.png" alt="Ram's post suggesting project scoping, hooks and AGENTS.md support, a harness port across agents, and on-demand env access" width="420" /></a>
+Several 2.0 features came from [Ram (@ramxcodes)](https://x.com/ramxcodes/status/2113292890294423802), among them installing skills into one project. Thank you.
+
+<a href="https://x.com/ramxcodes/status/2113292890294423802"><img src="docs/ram-tweet.png" alt="Ram's post with feature suggestions for Clove" width="420" /></a>
 
 ## License
 

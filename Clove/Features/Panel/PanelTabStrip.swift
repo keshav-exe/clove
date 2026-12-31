@@ -29,7 +29,8 @@ struct PanelTabStrip: View {
             TabScroller(tab: tab)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, 10)
+        // The title's own padding brings it to the island's inset.
+        .padding(.horizontal, Metrics.islandInset - 6)
         .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0), value: tab)
     }
 }

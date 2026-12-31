@@ -10,10 +10,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var live: NotchLiveMonitor?
     private let hotKeys = HotKeyCenter()
     private let menu = CloveMenu()
-    /// Menu bar mode only.
     private var statusItem: StatusItemController?
+    private lazy var launcher = LauncherController(model: model)
+    /// Menu bar mode only.
     private var panel: PanelController?
     private var island: NotchModel?
+    private let dock = DockPresence()
+    private lazy var menuBarExtras = MenuBarExtras(settings: model.settings)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppIcon.shared.start()
@@ -31,13 +34,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.togglePanel()
         }
 
-        hotKeys.handler = { [weak self] in
-            self?.togglePanel()
+        hotKeys.handler = { [weak self] key in
+            switch key {
+            case .panel: self?.togglePanel()
+            case .search: self?.toggleLauncher()
+            }
         }
+        configureLauncher()
         WindowBridge.shared.suspendHotKey = { [weak self] suspended in
             guard let self else { return }
             if suspended {
-                hotKeys.unregister()
+                HotKeyCenter.Key.allCases.forEach(hotKeys.unregister)
             } else {
                 applyHotKey()
             }
@@ -51,17 +58,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         applySettings()
         watchSettings()
+        menuBarExtras.onOpen = { [weak self] in self?.openShortcut($0, from: $1) }
+        menuBarExtras.start()
         InsertTarget.startObserving()
         updates.start()
 
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(libraryWindowVisibilityChanged),
-            name: .libraryWindowVisibilityDidChange,
-            object: nil
-        )
-
-        NSApp.activate()
+        dock.start()
+        if !model.settings.hasCompletedOnboarding || !LaunchAtLogin.startedThisLaunch {
+            LibraryWindowTracker.shared.showLibraryWindow()
+        }
 
         #if DEBUG
         // `-panelPreview <block>`: open the panel pinned on a block, for screenshots.
@@ -86,16 +91,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    @objc private func libraryWindowVisibilityChanged() {
-        applyActivationPolicy()
-    }
-
     // MARK: - Settings
 
     private func applySettings() {
         let settings = model.settings
-        LibraryWindowTracker.shared.keepRunningInMenuBar = settings.keepRunningInMenuBar
-        applyActivationPolicy()
+        dock.isPermanent = !settings.hideDockIcon || !settings.hasCompletedOnboarding
         applyHotKey()
         applyMode()
         if settings.hasCompletedOnboarding {
@@ -108,39 +108,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func applyActivationPolicy() {
-        let settings = model.settings
-        let wantsMenuBar = LibraryWindowTracker.shared.isLibraryVisible
-            || hasVisibleRegularWindow
-
-        let next: NSApplication.ActivationPolicy
-        if !settings.hasCompletedOnboarding {
-            next = .regular
-        } else if wantsMenuBar {
-            // Library/settings must own the menu bar or Clove → Settings never exists.
-            next = .regular
-        } else if settings.hideDockIcon || settings.keepRunningInMenuBar {
-            next = .accessory
-        } else {
-            next = .regular
-        }
-
-        guard NSApp.activationPolicy() != next else { return }
-        NSApp.setActivationPolicy(next)
-        if next == .regular {
-            NSApp.activate()
-        }
-    }
-
-    private var hasVisibleRegularWindow: Bool {
-        NSApp.windows.contains { window in
-            guard window.isVisible, window.canBecomeKey else { return false }
-            if window is NSPanel { return false }
-            if window === WindowBridge.shared.panelWindow { return false }
-            return true
-        }
-    }
-
     // MARK: - Mode
 
     /// Shows Clove where you chose: the notch, or an icon and panel in the
@@ -150,27 +117,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let onboarded = settings.hasCompletedOnboarding
         switch settings.accessMode {
         case .notch:
-            statusItem?.remove()
-            statusItem = nil
             panel?.tearDown()
             panel = nil
-            statTask?.cancel()
             notch?.setPinned(settings.keepPanelOnTop)
             notch?.setVisible(onboarded)
         case .menuBar:
             notch?.setVisible(false)
-            guard onboarded else { return }
+            guard onboarded else { break }
             if panel == nil, let island {
                 panel = PanelController(model: model, notch: island)
             }
             panel?.setPinned(settings.keepPanelOnTop)
-            if statusItem == nil {
-                let item = StatusItemController(menu: menu)
-                item.onToggle = { [weak self] in self?.togglePanel() }
-                statusItem = item
-            }
-            applyMenuBarStat()
         }
+        if onboarded, settings.showsMenuBarIcon {
+            if statusItem == nil { statusItem = StatusItemController(menu: menu) }
+        } else {
+            statusItem?.remove()
+            statusItem = nil
+        }
+        applyMenuBarStat()
     }
 
     private var statTask: Task<Void, Never>?
@@ -205,8 +170,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The right-click menu on the notch or the icon: every section, like the sidebar.
+    /// A tool's own menu bar icon: its panel tab, dropped from that icon in
+    /// menu bar mode, or its page in the window.
+    private func openShortcut(_ shortcut: MenuBarShortcut, from button: NSStatusBarButton) {
+        let settings = model.settings
+        switch shortcut.target(tabs: settings.stripTabs) {
+        case .section(let destination):
+            menu.onShow(destination)
+        case .panel(let block) where settings.accessMode == .notch:
+            notch?.open(block)
+        case .panel(let block):
+            let isSameTab = settings.currentTab == block
+            settings.panelBlock = block
+            if isSameTab {
+                panel?.toggle(relativeTo: button)
+            } else {
+                panel?.show(relativeTo: button)
+            }
+        }
+    }
+
+    /// The menu on the menu bar icon, and on a right click on the notch.
     private func configureMenu(_ menu: CloveMenu) {
+        menu.onSearch = { [weak self] in self?.toggleLauncher() }
+        menu.searchShortcut = { [weak self] in self?.model.settings.searchHotKey }
+        menu.shortcuts = { [weak self] in self?.model.settings.menuBarShortcuts ?? [] }
+        menu.iconsAreHidden = { [weak self] in self?.menuBarExtras.iconsAreHidden }
+        menu.onToggleIcons = { [weak self] in self?.menuBarExtras.toggleIcons() }
         menu.onOpenPanel = { [weak self] in
             self?.togglePanel()
         }
@@ -246,14 +236,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func configureLauncher() {
+        launcher.onOpenPage = { [weak self] in self?.menu.onShow($0) }
+        launcher.onCommand = { [weak self] command in
+            guard let self else { return }
+            switch command {
+            case .openPanel: togglePanel()
+            case .toggleIcons: menuBarExtras.toggleIcons()
+            case .newSkill:
+                menu.onShow(.library(.all))
+                model.isShowingSkillBuilder = true
+            case .settings: menu.onSettings()
+            case .checkForUpdates: menu.onCheckForUpdates()
+            case .quit: menu.onQuit()
+            }
+        }
+        launcher.iconsAreHidden = { [weak self] in self?.menuBarExtras.iconsAreHidden }
+    }
+
+    private func toggleLauncher() {
+        guard model.settings.hasCompletedOnboarding else { return }
+        if !launcher.isShown {
+            notch?.close()
+            // A pinned panel is meant to stay put.
+            if !model.settings.keepPanelOnTop { panel?.hide() }
+        }
+        launcher.toggle()
+    }
+
     private func applyHotKey() {
         let settings = model.settings
-        if settings.hotKeyEnabled, let chord = settings.hotKey {
-            settings.hotKeyIsRegistered = hotKeys.register(chord)
-        } else {
-            hotKeys.unregister()
-            settings.hotKeyIsRegistered = true
-        }
+        // Let go of both first, so two shortcuts can trade keys.
+        HotKeyCenter.Key.allCases.forEach(hotKeys.unregister)
+        let panelChord = settings.hotKeyEnabled ? settings.hotKey : nil
+        settings.hotKeyIsRegistered = panelChord.map { hotKeys.register($0, for: .panel) } ?? true
+        settings.searchHotKeyIsRegistered = settings.searchHotKey.map { hotKeys.register($0, for: .search) } ?? true
     }
 
     private func watchSettings() {
@@ -261,8 +278,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let settings = model.settings
             _ = settings.hotKey
             _ = settings.hotKeyEnabled
+            _ = settings.searchHotKey
+            _ = settings.menuBarIcon
             _ = settings.hideDockIcon
-            _ = settings.keepRunningInMenuBar
             _ = settings.keepPanelOnTop
             _ = settings.hasCompletedOnboarding
             _ = settings.accessMode

@@ -4,10 +4,8 @@ struct PanelFooter: View {
     @Environment(AppModel.self) private var model
 
     private var groups: [String] {
-        if let activeTag = model.activeTag {
-            return [activeTag]
-        }
-        guard let skill = model.selectedSkill else { return [] }
+        // Filtered to a group, the bar above the list already has these.
+        guard model.activeTag == nil, let skill = model.selectedSkill else { return [] }
         return model.tags(for: skill)
     }
 
@@ -16,8 +14,7 @@ struct PanelFooter: View {
             if !groups.isEmpty {
                 groupActionsRow
 
-                Divider()
-                    .opacity(0.6)
+                IslandHairline().padding(.horizontal, Metrics.islandInset)
             }
 
             PanelShortcutHints()
@@ -28,7 +25,7 @@ struct PanelFooter: View {
         HStack(spacing: Metrics.spacingS) {
             Image(systemName: "folder")
                 .font(.system(size: 10))
-                .foregroundStyle(.tint)
+                .foregroundStyle(Palette.accent)
                 .accessibilityHidden(true)
 
             if groups.count == 1, let group = groups.first {
@@ -70,8 +67,8 @@ struct PanelFooter: View {
                 .fixedSize()
             }
         }
-        .padding(.horizontal, Metrics.spacingM)
-        .frame(height: 30)
+        .padding(.horizontal, Metrics.islandInset)
+        .padding(.vertical, Metrics.islandGap)
     }
 
     private func pinButton(for group: String) -> some View {
@@ -80,7 +77,7 @@ struct PanelFooter: View {
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
-        .foregroundStyle(model.isGroupPinned(group) ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+        .foregroundStyle(model.isGroupPinned(group) ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(.secondary))
         .help(model.isGroupPinned(group) ? "Remove from pinned groups" : "Pin to quick access panel")
     }
 
@@ -93,6 +90,6 @@ struct PanelFooter: View {
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
         .disabled(model.skills(inGroup: group).isEmpty)
-        .help("Copy every skill reference in this group")
+        .help("Copy every skill reference in this group (⌘⇧C)")
     }
 }

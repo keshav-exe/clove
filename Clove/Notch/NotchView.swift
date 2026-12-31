@@ -48,13 +48,6 @@ struct NotchView: View {
         }
     }
 
-    /// The island's frost thins from the middle of the tint slider towards
-    /// Clear; the cards take it over in step.
-    private var cardFrost: Double {
-        guard model.settings.notchGlass, notch.isHardware || notch.isFloating else { return 0 }
-        return max(0, 1 - model.settings.glassTint * 2)
-    }
-
     /// The glass arrives late and leaves early, so it's only seen still.
     private func glassFade(showing: Bool) -> Animation? {
         if reduceMotion { return nil }
@@ -75,18 +68,14 @@ struct NotchView: View {
             Color.clear
                 .overlay(alignment: .top) {
                     content.padding(.horizontal, notch.shoulderRadius)
-                        .environment(\.notchCardFrost, cardFrost)
                 }
                 .clipShape(shape)
         }
         .contentShape(shape)
     }
 
-    /// One layered background in every state, so opening and closing only
-    /// fade layers on the same spring as the shape, never swap views.
-    /// Over a real notch: solid black where it meets the notch, so the camera
-    /// cutout still disappears, easing into Liquid Glass below it. The one
-    /// gradient in the app: it's what lets glass sit on a notch.
+    /// Keep the glass mounted through the spring. Open, every tab sits on one
+    /// flat tint; a moment keeps its blend from the camera down.
     @ViewBuilder
     private var background: some View {
         let expanded = notch.isExpanded
@@ -107,31 +96,35 @@ struct NotchView: View {
                         // what's behind softens instead of competing with the board.
                         // A moment has no cards of its own, so it keeps all of it.
                         .opacity(notch.phase == .moment ? 1 : 0.72 + 0.28 * min(1, frost * 2))
-                    shape
-                        // Stroked twice as wide and clipped, so the rim sits just inside the edge.
-                        .stroke(
-                            LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.08), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom),
-                            lineWidth: 2
-                        )
-                        .clipShape(shape)
-                        .opacity(max(0, 1 - frost * 2))
-                    // The tint over the glass. Tinted, it's a deep gradient: solid
-                    // black from the notch, thinning to glass at the bottom. Clear,
-                    // it's all glass, with black only where it hides the camera.
-                    let amount = model.settings.glassTint
-                    let tint = { (tinted: Double, clear: Double) in clear + (tinted - clear) * amount }
-                    let top = notch.isFloating ? tint(0.92, 0) : 1
-                    shape.fill(LinearGradient(
-                        stops: [
-                            .init(color: .black.opacity(top), location: 0),
-                            .init(color: .black.opacity(top), location: band),
-                            .init(color: .black.opacity(tint(0.9, 0.2)), location: min(1, band + tint(0.2, 0.1))),
-                            .init(color: .black.opacity(tint(0.72, 0.16)), location: 0.6),
-                            .init(color: .black.opacity(tint(0.45, 0.14)), location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ))
+                    if notch.phase == .open {
+                        IslandTint(shape: shape, tint: frost)
+                    } else {
+                        shape
+                            // Stroked twice as wide and clipped, so the rim sits just inside the edge.
+                            .stroke(
+                                LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.08), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom),
+                                lineWidth: 2
+                            )
+                            .clipShape(shape)
+                            .opacity(max(0, 1 - frost * 2))
+                        // The tint over the glass. Tinted, it's a deep gradient: solid
+                        // black from the notch, thinning to glass at the bottom. Clear,
+                        // it's all glass, with black only where it hides the camera.
+                        let amount = model.settings.glassTint
+                        let tint = { (tinted: Double, clear: Double) in clear + (tinted - clear) * amount }
+                        let top = notch.isFloating ? tint(0.92, 0) : 1
+                        shape.fill(LinearGradient(
+                            stops: [
+                                .init(color: .black.opacity(top), location: 0),
+                                .init(color: .black.opacity(top), location: band),
+                                .init(color: .black.opacity(tint(0.9, 0.2)), location: min(1, band + tint(0.2, 0.1))),
+                                .init(color: .black.opacity(tint(0.72, 0.16)), location: 0.6),
+                                .init(color: .black.opacity(tint(0.45, 0.14)), location: 1),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ))
+                    }
                 }
                 // Solid while closed, so the tucked island is the notch's own black.
                 // It also stays solid while the shape grows or shrinks: glass
@@ -142,14 +135,25 @@ struct NotchView: View {
                 shape
                     .fill(.black)
                     .animation(glassFade(showing: expanded)) { $0.opacity(expanded && glass ? 0 : 1) }
+                glow(expanded)
             }
         } else {
             ZStack {
                 IslandShadow(shape: shape, opacity: expanded ? 0.18 : 0, radius: 18, y: 8)
                 Color.clear
                     .glassEffect(.regular, in: shape)
+                glow(expanded)
             }
         }
+    }
+
+    private func glow(_ expanded: Bool) -> some View {
+        Color.clear
+            .overlay(alignment: .bottom) {
+                if expanded { LiveIslandGlow() }
+            }
+            .clipShape(shape)
+            .animation(glassFade(showing: expanded)) { $0.opacity(expanded ? 1 : 0) }
     }
 
     @ViewBuilder
@@ -193,13 +197,6 @@ struct NotchView: View {
                             if tab.fitsContent, tab != .now { notch.measuredHeights[tab] = height }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        // The other tabs aren't made of cards, so over a clear
-                        // island they get one frosted pane to sit on.
-                        .background {
-                            if tab != .now, cardFrost > 0 {
-                                TabFrost(amount: cardFrost)
-                            }
-                        }
                         .id(notch.tab)
                         // Switching tabs is frequent: a quick cross-fade, nothing more.
                         .transition(reduceMotion ? .identity : .opacity.animation(.easeOut(duration: 0.12)))
@@ -211,19 +208,18 @@ struct NotchView: View {
     }
 }
 
-/// A frosted pane behind a whole tab, as much as the cards would carry.
-private struct TabFrost: View {
-    let amount: Double
+/// One material for the whole island, whichever tab is open. Even a white background behind
+/// clear glass leaves enough contrast for secondary labels.
+struct IslandTint: View {
+    let shape: NotchShape
+    let tint: Double
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         ZStack {
-            Color.clear
-                .glassEffect(.regular, in: shape)
-                .opacity(amount)
-            shape.fill(.black.opacity(0.22 * amount))
+            shape.fill(Color(hex: 0x0E1015).opacity(0.79 + tint * 0.17))
+            shape.stroke(.white.opacity(0.24 - tint * 0.14), lineWidth: 1)
+                .clipShape(shape)
         }
-        .padding([.horizontal, .bottom], 6)
         .allowsHitTesting(false)
     }
 }
@@ -231,7 +227,7 @@ private struct TabFrost: View {
 /// The island's drop shadow, on a layer of its own with the island's inside
 /// cut out. A `.shadow` on the glass itself renders the glass offscreen, and
 /// screen recordings capture that offscreen layer as a solid black box.
-private struct IslandShadow: View {
+struct IslandShadow: View {
     let shape: NotchShape
     let opacity: Double
     let radius: CGFloat
@@ -361,7 +357,7 @@ enum LiveEarsLabel {
 // MARK: - Moment
 
 /// An agent's task starting or ending, as its own card: the app it's in, the
-/// conversation, what it's doing, and a glow breathing along the bottom in
+/// conversation, what it's doing, and a soft light along the bottom in
 /// the app's colours. It holds while the pointer is over it.
 private struct AgentMomentView: View {
     @Environment(NotchModel.self) private var notch
@@ -374,7 +370,7 @@ private struct AgentMomentView: View {
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: notch.notchSize.height)
-            HStack(spacing: 11) {
+            HStack(spacing: 12) {
                 AgentAppIcon(session: session, size: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.title ?? session.project)
@@ -397,13 +393,8 @@ private struct AgentMomentView: View {
                     chip
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Metrics.islandInset)
             .frame(maxHeight: .infinity)
-        }
-        .background(alignment: .bottom) {
-            BreathingGlow(colors: glow)
-                .frame(height: 64)
-                .opacity(moment.tone == .warning ? 0.7 : 1)
         }
         .contentShape(.rect)
         .onHover { notch.isHoveringMoment = $0 }
@@ -425,14 +416,11 @@ private struct AgentMomentView: View {
         return moment.detail ?? who
     }
 
-    /// The colours it glows in: the app's, or yellow for a stop or a question.
-    private var glow: [Color] {
-        moment.tone == .warning ? [Palette.Vivid.yellow, Palette.Vivid.orange] : session.glowColors
-    }
-
     private var chip: some View {
         HStack(spacing: 5) {
-            BreathingDot(color: session.glowColors.first ?? Palette.mint)
+            Circle()
+                .fill(session.glowColors.first ?? Palette.mint)
+                .frame(width: 6, height: 6)
             Text("Started")
         }
         .font(.system(size: 10.5, weight: .semibold))
@@ -492,7 +480,7 @@ private struct MomentView: View {
                     .buttonStyle(NotchPillButtonStyle(isProminent: true))
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Metrics.islandInset)
             .frame(maxHeight: .infinity)
         }
         .contentShape(.rect)

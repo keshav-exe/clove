@@ -1,40 +1,23 @@
 import SwiftUI
 
-/// How a verdict reads at a glance: one colour for the lane and its mark, a
-/// symbol, and a two-word label. Colour only where it carries meaning.
+/// How a verdict reads at a glance: a colour, a symbol, and a few plain words.
 extension WorktreeVerdict {
     var tint: Color {
         switch self {
-        case .safe(.missing): Palette.inkTertiary
         case .safe: Palette.mint
-        case .active: Palette.Vivid.violet
         case .unsaved: Palette.Vivid.orange
-        case .blocked(.inUse): Palette.accent
-        case .blocked: Palette.inkSecondary
+        case .active, .blocked: Palette.inkSecondary
         }
     }
 
     var symbolName: String {
         switch self {
-        case .safe(.missing): "questionmark.folder"
         case .safe: "checkmark.circle.fill"
-        case .active: "hammer"
+        case .active: "clock"
         case .unsaved: "exclamationmark.triangle.fill"
-        case .blocked(.inUse): "waveform.path.ecg"
+        case .blocked(.inUse): "person.crop.circle"
         case .blocked(.locked): "lock.fill"
         case .blocked(.main): "house"
-        }
-    }
-
-    var shortTitle: String {
-        switch self {
-        case .safe(.missing): "Folder gone"
-        case .safe: "Safe to remove"
-        case .active: "In progress"
-        case .unsaved: "Unsaved work"
-        case .blocked(.inUse): "In use"
-        case .blocked(.locked): "Locked"
-        case .blocked(.main): "Main"
         }
     }
 
@@ -42,65 +25,65 @@ extension WorktreeVerdict {
     var explanation: String {
         switch self {
         case .safe(.missing):
-            "Its folder was deleted, but git still lists it. Removing it only tidies git's records."
+            "Its folder was already deleted. Removing it here only clears it from the project's list."
         case .safe(.merged):
-            "Everything on this branch is already in the default branch, and nothing is uncommitted. Removing it frees the folder; the branch stays."
+            "All of its work is already in the project. Removing it only frees the space."
         case .safe(.stale(let days)):
-            "Nobody has committed here in \(days) days and nothing is uncommitted. Removing it frees the folder; the branch and its commits stay."
+            "Nobody has worked here in \(days) days. Its commits stay in the project, so removing it only frees the space."
         case .active:
-            "This branch has commits the default branch doesn't, made in the last \(WorktreeSafety.staleDays) days. Removing the folder keeps the branch and its commits."
+            "This has recent work that isn't in the project's main branch yet. If you remove the folder, the commits stay in the project."
         case .unsaved:
-            "Removing it would lose the work below. Commit or stash it first, or confirm you don't need it."
+            "Removing it would lose the work below for good. Commit it first, or make sure you don't need it."
         case .blocked(.inUse(let users)):
-            "\(ListFormatter.localizedString(byJoining: users)) is working in this folder. Quit it there before removing the worktree."
+            "\(ListFormatter.localizedString(byJoining: users)) is working in this folder. Quit it there first, then check again."
         case .blocked(.locked):
-            "Someone locked this worktree so it isn't removed by accident. Unlock it with git worktree unlock to remove it."
+            "Someone locked this one so it isn't removed by accident. To unlock it, run git worktree unlock in Terminal."
         case .blocked(.main):
-            "The repository's own folder. Other worktrees branch from it, and it can't be removed as a worktree."
-        }
-    }
-}
-
-/// The status mark at the end of a row: a symbol and a label in the verdict's colour.
-struct WorktreeStatusMark: View {
-    let verdict: WorktreeVerdict
-
-    var body: some View {
-        Label(verdict.shortTitle, systemImage: verdict.symbolName)
-            .labelStyle(StatusLabelStyle())
-            .foregroundStyle(verdict.tint)
-            .help(verdict.title)
-    }
-
-    private struct StatusLabelStyle: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 4) {
-                configuration.icon
-                    .font(.system(size: 11, weight: .semibold))
-                configuration.title
-                    .prose(12, .medium)
-            }
+            "This is the project itself, not a copy."
         }
     }
 }
 
 extension GitWorktree {
+    /// The project it's a copy of.
+    var projectName: String {
+        URL(filePath: repositoryURL.path(percentEncoded: false)).lastPathComponent
+    }
+
     /// "~/Developer/clove/.claude/worktrees/fix-nav"
     var displayPath: String {
         url.path(percentEncoded: false).replacing(URL.homeDirectory.path(percentEncoded: false), with: "~/")
     }
 
-    /// "3 ahead · 12 behind · 2 days ago"
-    var graphSummary: String {
-        if isMissing { return "Folder deleted" }
-        var parts: [String] = []
-        if !isMain {
-            parts.append(ahead == 0 ? "nothing new" : "\(ahead) ahead")
-            if behind > 0 { parts.append("\(behind) behind") }
+    /// Why it can go, and any ignored files that would go with it.
+    func safeReason(_ verdict: WorktreeVerdict) -> String {
+        let reason = switch verdict {
+        case .safe(.missing): "Its folder is already gone"
+        case .safe(.stale(let days)): "Untouched for \(days) days"
+        default: "Its work is already in the project"
         }
-        if let lastCommit {
-            parts.append(lastCommit.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))
+        guard let keeper = ignoredKeepers.first else { return reason }
+        let rest = ignoredKeepers.count - 1
+        return "\(reason). Also deletes \(keeper)" + (rest > 0 ? " and \(rest) more" : "")
+    }
+
+    /// The one thing to sort out before it goes.
+    func attentionReason(_ verdict: WorktreeVerdict, mainBranch: String?) -> String {
+        switch verdict {
+        case .unsaved(.changes(let changes)):
+            "Unsaved changes: \(changes.summary)"
+        case .unsaved(.detachedCommits(let count)):
+            count == 1 ? "1 commit that exists only here" : "\(count) commits that exist only here"
+        case .unsaved(.both(let changes, let count)):
+            "Unsaved changes: \(changes.summary), plus \(count == 1 ? "1 commit" : "\(count) commits") that exist only here"
+        case .blocked(.inUse(let users)):
+            "In use by \(ListFormatter.localizedString(byJoining: users))"
+        case .blocked(.locked):
+            "Locked, so it isn't removed by accident"
+        case .active where ahead > 0:
+            "\(ahead == 1 ? "1 commit" : "\(ahead) commits") not in \(mainBranch ?? "the main branch") yet"
+        default:
+            "Worked on recently"
         }
-        return parts.joined(separator: " · ")
     }
 }

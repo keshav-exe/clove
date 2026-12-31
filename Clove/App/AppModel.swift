@@ -44,13 +44,10 @@ final class AppModel {
         }
     }
     var librarySelection: CatalogEntry.ID?
-    /// Instruction files, rules, commands, subagents, MCP servers, hooks, and
-    /// permissions, grouped by kind.
-    private(set) var resources: [ResourceKind: [AgentResource]] = [:]
-    var resourceSelection: AgentResource.ID?
+    /// Claude Code's own commands and subagents, for Cleanup.
+    private(set) var commands: [AgentCommand] = []
     /// Project folders, most recently changed first, for "install in a project".
     private(set) var projects: [URL] = []
-    var resourceQuery = ""
 
     /// Which part of the main window is showing.
     var section: SidebarItem = .home
@@ -64,7 +61,7 @@ final class AppModel {
     let manager: SkillManager
     let cleanup = CleanupStore()
     let storage = StorageStore()
-    let secrets = SecretsStore()
+    @ObservationIgnored private(set) lazy var macCare = MacCareStore(storage: storage)
     let running = RunningStore()
     let containers = ContainerStore()
     let worktrees = WorktreeStore()
@@ -158,7 +155,11 @@ final class AppModel {
     }
 
     var sidebarSelection: SidebarItem? {
-        get { section }
+        get {
+            // Locations and groups live on the Skills page, which has one row.
+            if case .library = section { return .library(.all) }
+            return section
+        }
         set {
             let item = newValue ?? .library(.all)
             // The sidebar's table is still inside its selection callback here.
@@ -177,7 +178,7 @@ final class AppModel {
             break
         case .library(let filter):
             libraryFilter = filter
-        case .cleanup, .storage, .resources, .secrets, .running, .worktrees:
+        case .cleanup, .storage, .running, .worktrees, .clean, .apps, .optimize, .health, .explorer:
             break
         }
     }
@@ -193,42 +194,8 @@ final class AppModel {
     /// Built once per scan: Running polls every few seconds.
     private(set) var knownServers: [RunningScanner.KnownServer] = []
 
-    private func buildKnownServers() -> [RunningScanner.KnownServer] {
-        resources(of: .mcpServers).compactMap { resource in
-            guard let config = MCPServerConfig.load(from: resource) else { return nil }
-            let signature = config.args.first { !$0.hasPrefix("-") } ?? config.command ?? ""
-            return RunningScanner.KnownServer(name: resource.name, signature: signature)
-        }
-    }
-
     var cleanupCandidates: [CleanupCandidate] {
-        cleanup.candidates(in: catalog, resources: allResources)
-    }
-
-    var allResources: [AgentResource] {
-        resources.values.flatMap(\.self)
-    }
-
-    func resources(of kind: ResourceKind) -> [AgentResource] {
-        resources[kind] ?? []
-    }
-
-    var selectedResource: AgentResource? {
-        guard let resourceSelection else { return nil }
-        return allResources.first { $0.id == resourceSelection }
-    }
-
-    /// Resources of one kind matching the search, in display order.
-    func filteredResources(of kind: ResourceKind) -> [AgentResource] {
-        let query = resourceQuery.trimmingCharacters(in: .whitespaces)
-        let all = resources(of: kind)
-        guard !query.isEmpty else { return all }
-        return all.filter { resource in
-            resource.name.localizedStandardContains(query)
-                || resource.summary.localizedStandardContains(query)
-                || resource.scope.title.localizedStandardContains(query)
-                || resource.agent.title.localizedStandardContains(query)
-        }
+        cleanup.candidates(in: catalog, commands: commands)
     }
 
     /// Jumps from a skills.sh listing to its installed copy.
@@ -317,15 +284,11 @@ final class AppModel {
         defer { isScanning = false }
         let configuration = settings.scanConfiguration
         projects = Self.recentFirst(AgentConfigScanner().projects(in: configuration.projectRoots))
-        async let configScan = AgentConfigScanner().scan(
-            projectContainers: configuration.includeProjects ? configuration.projectRoots : []
-        )
+        async let commandScan = AgentConfigScanner().commands()
+        async let serverScan = AgentConfigScanner().knownServers(projects: configuration.includeProjects ? projects : [])
         skills = await scanner.scan(configuration: configuration)
-        resources = Dictionary(grouping: await configScan, by: \.kind)
-        knownServers = buildKnownServers()
-        if let resourceSelection, allResources.contains(where: { $0.id == resourceSelection }) == false {
-            self.resourceSelection = nil
-        }
+        commands = await commandScan
+        knownServers = await serverScan
         manager.reloadLock()
         let isFirstScan = !didScan
         didScan = true
@@ -665,20 +628,30 @@ final class AppModel {
             settings.savedGroupNames.append(newName)
         }
 
+        // Read first: taking the old name off its last skill drops both filters.
+        let isActive = activeTag?.localizedStandardCompare(oldName) == .orderedSame
+        let isShowing = isShowingGroup(oldName)
         for skill in skills where isUserTag(oldName, for: skill) {
             removeTag(oldName, from: skill)
             addTag(newName, to: skill)
         }
-
-        if let activeTag, activeTag.localizedStandardCompare(oldName) == .orderedSame {
-            self.activeTag = newName
-        }
-        if case .tag(let filtered) = libraryFilter, filtered.localizedStandardCompare(oldName) == .orderedSame {
-            libraryFilter = .tag(newName)
-        }
+        if isActive { activeTag = newName }
+        if isShowing { libraryFilter = .tag(newName) }
         if let index = settings.pinnedGroups.firstIndex(where: { $0.localizedStandardCompare(oldName) == .orderedSame }) {
             settings.pinnedGroups[index] = newName
         }
+    }
+
+    func isShowingGroup(_ name: String) -> Bool {
+        guard case .tag(let current) = libraryFilter else { return false }
+        return current.localizedStandardCompare(name) == .orderedSame
+    }
+
+    /// Made or added to in Clove. Groups that only come from SKILL.md files
+    /// can't be renamed or deleted here.
+    func isGroupEditable(_ name: String) -> Bool {
+        settings.savedGroupNames.contains { $0.localizedStandardCompare(name) == .orderedSame }
+            || skills.contains { isUserTag(name, for: $0) }
     }
 
     func isGroupPinned(_ name: String) -> Bool {

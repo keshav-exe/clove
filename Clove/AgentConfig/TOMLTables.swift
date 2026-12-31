@@ -27,23 +27,6 @@ enum TOMLTables {
         return tables
     }
 
-    /// Keys of `[prefix.name.*]` sub-tables, like an `env` table's variable names.
-    static func subtableKeys(in text: String, table prefix: String, name: String) -> [String] {
-        var keys: [String] = []
-        var inside = false
-        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("[") {
-                let path = headerPath(line) ?? []
-                inside = path.count == 3 && path[0] == prefix && path[1] == name
-                continue
-            }
-            guard inside, !line.hasPrefix("#"), let equals = line.firstIndex(of: "=") else { continue }
-            keys.append(line[..<equals].trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"")))
-        }
-        return keys
-    }
-
     /// `[a."b c".d]` → ["a", "b c", "d"]
     static func headerPath(_ line: String) -> [String]? {
         guard line.hasPrefix("["), !line.hasPrefix("[["), let close = line.lastIndex(of: "]") else { return nil }

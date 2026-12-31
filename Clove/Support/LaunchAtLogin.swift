@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import ServiceManagement
 
@@ -13,6 +13,14 @@ final class LaunchAtLogin {
     }
 
     var lastError: String?
+
+    /// Whether macOS started Clove itself at login. Then it goes straight to
+    /// the background; you didn't ask for a window. Only known while the app
+    /// is launching.
+    static var startedThisLaunch: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
 
     init() {
         isEnabled = SMAppService.mainApp.status == .enabled

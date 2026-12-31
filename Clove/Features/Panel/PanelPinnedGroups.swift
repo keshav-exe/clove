@@ -4,16 +4,14 @@ struct PanelPinnedGroups: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if !model.pinnedGroups.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Metrics.spacingS) {
-                    ForEach(model.pinnedGroups, id: \.self) { group in
-                        pinnedChip(group)
-                    }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Metrics.spacingS) {
+                ForEach(model.pinnedGroups, id: \.self) { group in
+                    pinnedChip(group)
                 }
-                .padding(.horizontal, Metrics.spacingM)
-                .padding(.vertical, 5)
             }
+            .padding(.horizontal, Metrics.islandInset)
+            .padding(.vertical, Metrics.islandGap)
         }
     }
 
@@ -33,10 +31,10 @@ struct PanelPinnedGroups: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(
-                isActive ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.07),
+                isActive ? Palette.accent.opacity(0.18) : Color.primary.opacity(0.07),
                 in: .capsule
             )
-            .foregroundStyle(isActive ? Color.accentColor : .secondary)
+            .foregroundStyle(isActive ? Palette.accent : .secondary)
         }
         .buttonStyle(.plain)
         .contextMenu {

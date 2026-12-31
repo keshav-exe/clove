@@ -15,6 +15,7 @@ struct ContainerRow: View {
             Circle()
                 .fill(container.state.isRunning ? Palette.mint : Palette.inkTertiary)
                 .frame(width: 7, height: 7)
+                .frame(width: 22)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -39,8 +40,7 @@ struct ContainerRow: View {
             Spacer(minLength: Metrics.spacingS)
 
             if isBusy {
-                ProgressView()
-                    .controlSize(.small)
+                Loader()
             } else {
                 HStack(spacing: 2) {
                     if let url = container.localURL, container.state.isRunning {
@@ -67,8 +67,7 @@ struct ContainerRow: View {
                 .buttonStyle(.borderless)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .cardRow()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(container.name), \(container.state.title)")
     }
@@ -86,25 +85,21 @@ struct ContainersSection: View {
             // No Docker on this Mac: nothing to show, and nothing to nag about.
             EmptyView()
         case .notRunning:
-            ListSection(title: "Containers") {
+            Card(title: "Containers") {
                 Text("Docker isn't running. Start Docker Desktop, OrbStack, or Colima to see your containers here.")
                     .prose(12)
                     .foregroundStyle(Palette.inkSecondary)
-                    .padding(12)
+                    .cardRow()
             }
         case .ready:
             if !store.containers.isEmpty {
-                ListSection(
+                Card(
                     title: "Containers",
                     note: store.running.count == store.containers.count
                         ? store.containers.count.formatted()
                         : "\(store.running.count) of \(store.containers.count) running"
                 ) {
-                    DividedRows {
-                        ForEach(store.containers) { container in
-                            ContainerRow(container: container)
-                        }
-                    }
+                    ForEach(store.containers) { ContainerRow(container: $0) }
                 }
             }
         }

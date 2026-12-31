@@ -197,6 +197,7 @@ enum RunningScanner {
 
     /// Words in the command line, split on spaces, slashes, and @: "@playwright/mcp@latest" → playwright, mcp, latest.
     static func isMCPServer(_ entry: ProcessTable.Entry) -> Bool {
+        if let known = entry.isMCPServer { return known }
         // App helper processes (Cursor's MCP host, Electron plugin hosts) and
         // the system's own tools are never servers an agent added.
         // Most processes never mention MCP: skip them before the costlier checks.
