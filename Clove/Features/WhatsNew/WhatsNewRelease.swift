@@ -445,6 +445,39 @@ enum WhatsNewCatalog {
                 ),
             ]
         ),
+        WhatsNewRelease(
+            version: "4.2",
+            title: "What's New in Clove 4.2",
+            subtitle: "Your whole Mac, looked after.",
+            symbolName: "heart.text.square",
+            features: [
+                FeatureHighlight(
+                    symbolName: "chart.xyaxis.line",
+                    title: "Live Graphs",
+                    detail: "Health and Activity chart your processor, memory, network and disk. Hover to read any moment."
+                ),
+                FeatureHighlight(
+                    symbolName: "sparkles",
+                    title: "Clean, Apps, Optimize, Explore Disk",
+                    detail: "Clear what's safe, remove apps with what they leave behind, and see any folder as a map by size."
+                ),
+                FeatureHighlight(
+                    symbolName: "magnifyingglass",
+                    title: "Search from Anywhere",
+                    detail: "Press ⇧⌥Space for a skill, a page, or an action like Empty Trash."
+                ),
+                FeatureHighlight(
+                    symbolName: "menubar.rectangle",
+                    title: "A Tidier Menu Bar",
+                    detail: "Hide icons behind an arrow, and give Clove's tools an icon each, in Settings › Menu Bar."
+                ),
+                FeatureHighlight(
+                    symbolName: "key",
+                    title: "Context and Keys Are Gone",
+                    detail: "Keys you saved stay in your login Keychain, under dev.clove.secrets, and shell lines that read them keep working."
+                ),
+            ]
+        ),
     ]
 
     static var latest: WhatsNewRelease? {
