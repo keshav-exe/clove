@@ -478,6 +478,34 @@ enum WhatsNewCatalog {
                 ),
             ]
         ),
+        WhatsNewRelease(
+            version: "4.3",
+            title: "What's New in Clove 4.3",
+            subtitle: "Windows side by side, and less to read.",
+            symbolName: "rectangle.split.2x1",
+            features: [
+                FeatureHighlight(
+                    symbolName: "rectangle.split.2x1",
+                    title: "Snap Windows",
+                    detail: "Press ⌘⇧` and the next window slides in beside yours. Keep ⌘⇧ held to choose."
+                ),
+                FeatureHighlight(
+                    symbolName: "menubar.rectangle",
+                    title: "Tuck Icons with a Click",
+                    detail: "See your menu bar icons in Settings › Menu Bar, and click one to hide it or bring it back."
+                ),
+                FeatureHighlight(
+                    symbolName: "rectangle.topthird.inset.filled",
+                    title: "A Glassier Notch",
+                    detail: "It grows out of the camera, and lists melt away as they scroll."
+                ),
+                FeatureHighlight(
+                    symbolName: "text.badge.minus",
+                    title: "Less to Read",
+                    detail: "Icons and pictures instead of paragraphs. Point at anything for the details."
+                ),
+            ]
+        ),
     ]
 
     static var latest: WhatsNewRelease? {
