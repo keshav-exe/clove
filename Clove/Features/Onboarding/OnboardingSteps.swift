@@ -56,7 +56,6 @@ private struct FeatureLine: View {
 /// turns into a checkmark the moment macOS grants it.
 struct PermissionsStep: View {
     @State private var access = MacAccess.current()
-    @State private var askedFullDisk = false
     @AppStorage("askedForFolders") private var askedFolders = false
 
     var body: some View {
@@ -85,8 +84,7 @@ struct PermissionsStep: View {
                         StatusPill(text: "Allowed").arrives()
                     } else {
                         Button("Allow…") {
-                            AccessibilityAccess.requestPrompt()
-                            AccessibilityAccess.openSettings()
+                            PermissionGuide.shared.show(.accessibility)
                         }
                         .buttonStyle(.borderedProminent)
                     }
@@ -97,21 +95,10 @@ struct PermissionsStep: View {
                         StatusPill(text: "Allowed").arrives()
                     } else {
                         Button("Allow…") {
-                            askedFullDisk = true
-                            StorageStore.openFullDiskAccessSettings()
+                            PermissionGuide.shared.show(.fullDisk)
                         }
                     }
                 }
-            }
-
-            if askedFullDisk && !access.fullDisk {
-                VStack(alignment: .leading, spacing: 10) {
-                    NumberedRow(1, "Turn on Clove under Full Disk Access.")
-                    NumberedRow(2, "macOS asks to quit and reopen Clove. Let it, and setup picks up here.")
-                }
-                .font(.system(size: 13))
-                .padding(.top, 20)
-                .arrives()
             }
         }
         // Checked once a second while this page is open, and not at all otherwise.
@@ -134,11 +121,9 @@ struct MacAccess: Equatable {
 
     @MainActor
     static func current(probeFolders: Bool = UserDefaults.standard.bool(forKey: "askedForFolders")) -> MacAccess {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let trash = home.appending(path: ".Trash").path(percentEncoded: false)
         return MacAccess(
             accessibility: AccessibilityAccess.isGranted,
-            fullDisk: (try? FileManager.default.contentsOfDirectory(atPath: trash)) != nil,
+            fullDisk: MacPermission.fullDisk.isGranted,
             folders: probeFolders && userFolders.allSatisfy { (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) != nil }
         )
     }

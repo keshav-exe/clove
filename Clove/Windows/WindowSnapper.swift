@@ -27,10 +27,12 @@ final class WindowSnapper {
 
     private var rotation = SnapRotation()
     private var history: [[WindowMover.Move]] = []
+    /// The smallest size each window has agreed to, for those that refused one.
+    private var floors: [CGWindowID: CGSize] = [:]
     private let stage = SnapStage()
 
     /// A tap shorter than this snaps without showing anything to choose from.
-    static let holdDelay = Duration.milliseconds(170)
+    static let holdDelay = Duration.milliseconds(140)
 
     // MARK: - From the keyboard
 
@@ -89,19 +91,26 @@ final class WindowSnapper {
     private func begin(holding: Bool) {
         guard AccessibilityAccess.isGranted else {
             pendingAll = false
-            AccessibilityAccess.requestPrompt()
-            SettingsOpener.open(.windows)
+            PermissionGuide.shared.show(.accessibility)
             return
         }
         pendingSteps = 0
         pendingCommit = !holding
         if holding { startHold() }
         loading = Task { [weak self] in
-            let windows = await DesktopWindows.all()
+            async let hidden = DesktopWindows.outOfView()
+            var windows = await DesktopWindows.inView()
+            // Two in view is enough to begin. The minimized ones can catch up.
+            let canStart = windows.count > 1
+            if !canStart { windows += await hidden }
             guard let self, !Task.isCancelled else { return }
             loading = nil
             start(with: windows)
+            guard canStart, let session else { return }
+            let late = await hidden
+            if self.session === session { session.add(late) }
         }
+        if holding { stage.prepare() }
     }
 
     private func start(with windows: [DesktopWindow]) {
@@ -118,7 +127,7 @@ final class WindowSnapper {
         let others = windows.filter { $0.id != anchor.id && !$0.isFullScreen }
         let order = rotation.order(others.map(\.id), anchor: anchor.id)
         let byID = Dictionary(others.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let session = SnapSession(anchor: anchor, candidates: order.compactMap { byID[$0] }, area: Self.area(of: screen), gap: Self.gap)
+        let session = SnapSession(anchor: anchor, candidates: order.compactMap { byID[$0] }, area: Self.area(of: screen), gap: Self.gap, floors: floors)
         if pendingSteps > 0 { session.move(by: pendingSteps) }
         self.session = session
         if all {
@@ -141,7 +150,7 @@ final class WindowSnapper {
             if session != nil { showNow() }
         }
         holdTimer?.invalidate()
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkHold() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -187,17 +196,22 @@ final class WindowSnapper {
 
         let animated = animates
         moving = Task {
-            if let picked { await Self.bringForward(picked, behind: session.anchor) }
+            // Both at once: waiting for one to finish is what makes a snap feel late.
+            async let raised: Void = Self.bringForward(picked, behind: session.anchor)
             let landed = await WindowMover.move(moves, animated: animated)
-            guard let picked, let size = landed[picked.id]?.size,
-                  let roomier = SnapLayout.makingRoom(session.pair, partnerSize: size, area: session.area, gap: session.gap) else { return }
+            await raised
+            guard let picked, let size = landed[picked.id]?.size else { return }
+            let asked = session.pair.partner.size
+            if size.width > asked.width + 1 || size.height > asked.height + 1 { floors[picked.id] = size }
+            guard let roomier = SnapLayout.makingRoom(session.pair, partnerSize: size, area: session.area, gap: session.gap) else { return }
             await WindowMover.move([.init(window: session.anchor, frame: roomier.anchor), .init(window: picked, frame: roomier.partner)], animated: animated)
         }
     }
 
     /// The joining window comes up from behind the others, and the keyboard
     /// stays with the window you were in.
-    private static func bringForward(_ window: DesktopWindow, behind anchor: DesktopWindow) async {
+    private static func bringForward(_ window: DesktopWindow?, behind anchor: DesktopWindow) async {
+        guard let window else { return }
         await Task.detached(priority: .userInitiated) {
             window.handle.raise()
             if window.pid == anchor.pid {

@@ -225,30 +225,6 @@ struct StatusPill: View {
     }
 }
 
-struct NumberedRow: View {
-    let number: Int
-    let text: String
-
-    init(_ number: Int, _ text: String) {
-        self.number = number
-        self.text = text
-    }
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(number)")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(Palette.accent)
-                .frame(width: 22, height: 22)
-                .background(Palette.accent.opacity(0.12), in: .circle)
-                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-            Text(text)
-                .foregroundStyle(Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 extension View {
     /// The guide's one surface: a raised panel with a hairline edge.
     func onboardingCard() -> some View {

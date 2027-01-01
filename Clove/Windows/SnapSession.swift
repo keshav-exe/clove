@@ -15,18 +15,21 @@ final class SnapSession {
 
     let anchor: DesktopWindow
     /// Everything that could join it, the likeliest first.
-    let candidates: [DesktopWindow]
+    private(set) var candidates: [DesktopWindow]
     /// Windows in view on the same screen, yours first.
     let tileable: [DesktopWindow]
     /// The screen's usable area.
     let area: CGRect
     let gap: CGFloat
+    /// Windows that wouldn't go any smaller before, so they get their room at once.
+    let floors: [CGWindowID: CGSize]
     private(set) var selection = 0
     private(set) var side: SnapLayout.Side?
 
     static let maxTiles = 6
 
-    init(anchor: DesktopWindow, candidates: [DesktopWindow], area: CGRect, gap: CGFloat) {
+    init(anchor: DesktopWindow, candidates: [DesktopWindow], area: CGRect, gap: CGFloat, floors: [CGWindowID: CGSize] = [:]) {
+        self.floors = floors
         self.anchor = anchor
         self.candidates = candidates
         self.area = area
@@ -48,6 +51,13 @@ final class SnapSession {
         selection = (selection + step + choices) % choices
     }
 
+    /// Windows that turned up late join the end of the list. What's picked stays picked.
+    func add(_ late: [DesktopWindow]) {
+        let new = late.filter { window in window.id != anchor.id && !candidates.contains { $0.id == window.id } }
+        if picksAll { selection += new.count }
+        candidates += new
+    }
+
     func pickAll() {
         if offersAll { selection = candidates.count }
     }
@@ -57,7 +67,9 @@ final class SnapSession {
     }
 
     var pair: SnapLayout.Pair {
-        SnapLayout.pair(anchor: anchor.frame, area: area, side: side, gap: gap)
+        let pair = SnapLayout.pair(anchor: anchor.frame, area: area, side: side, gap: gap)
+        guard let picked, let floor = floors[picked.id] else { return pair }
+        return SnapLayout.makingRoom(pair, partnerSize: floor, area: area, gap: gap) ?? pair
     }
 
     var moves: [WindowMover.Move] {

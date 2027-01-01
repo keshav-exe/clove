@@ -3,28 +3,60 @@ import AppKit
 
 /// Accessibility's handle on a window. Calls go to the app that owns it, so
 /// they're made off the main thread, and a stuck app gives up quickly.
+///
+/// Clove's own windows are the exception: macOS answers for them on the thread
+/// that asks, and a window touched off the main thread takes the app down.
+/// Those calls always hop to the main thread.
 struct WindowHandle: @unchecked Sendable {
     let element: AXUIElement
+    private let isOurs: Bool
+
+    init(element: AXUIElement) {
+        self.element = element
+        var pid: pid_t = 0
+        AXUIElementGetPid(element, &pid)
+        isOurs = pid == getpid()
+    }
+
+    private func ask<T>(_ work: () -> T) -> T {
+        isOurs && !Thread.isMainThread ? DispatchQueue.main.sync(execute: work) : work()
+    }
 
     func value<T>(_ name: String, as type: T.Type = T.self) -> T? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
-        return value as? T
+        values([name]).first.flatMap { $0 as? T }
+    }
+
+    /// Several answers for the price of one question. What the app doesn't
+    /// answer comes back as something no cast will take.
+    func values(_ names: [String]) -> [AnyObject] {
+        ask {
+            var values: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(element, names as CFArray, [], &values) == .success,
+                  let values = values as? [AnyObject], values.count == names.count else { return [] }
+            return values
+        }
     }
 
     func set(_ name: String, _ value: CFTypeRef) {
-        AXUIElementSetAttributeValue(element, name as CFString, value)
+        _ = ask { AXUIElementSetAttributeValue(element, name as CFString, value) }
+    }
+
+    /// The window server's number for it.
+    var windowID: CGWindowID? {
+        var id: CGWindowID = 0
+        return ask { _AXUIElementGetWindow(element, &id) } == .success && id != 0 ? id : nil
     }
 
     var frame: CGRect? {
-        var position: CFTypeRef?, size: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
-              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
-              let position, CFGetTypeID(position) == AXValueGetTypeID(),
-              let size, CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+        let values = values([kAXPositionAttribute, kAXSizeAttribute])
+        return values.count == 2 ? Self.frame(position: values[0], size: values[1]) : nil
+    }
+
+    static func frame(position: AnyObject, size: AnyObject) -> CGRect? {
+        guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
         var rect = CGRect.zero
-        AXValueGetValue(position as! AXValue, .cgPoint, &rect.origin)
-        AXValueGetValue(size as! AXValue, .cgSize, &rect.size)
+        guard AXValueGetValue(position as! AXValue, .cgPoint, &rect.origin),
+              AXValueGetValue(size as! AXValue, .cgSize, &rect.size) else { return nil }
         return rect
     }
 
@@ -39,7 +71,7 @@ struct WindowHandle: @unchecked Sendable {
     }
 
     func raise() {
-        AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+        _ = ask { AXUIElementPerformAction(element, kAXRaiseAction as CFString) }
     }
 }
 
@@ -62,11 +94,38 @@ struct DesktopWindow: Identifiable, Sendable {
 private func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
 
 enum DesktopWindows {
+    /// Apps with a window in view.
+    static func inView() async -> [DesktopWindow] {
+        let sight = sight()
+        return await windows(of: apps().filter(sight.owners.contains), order: sight.order)
+    }
+
+    /// The other apps, which can only have minimized windows to offer. Asked
+    /// separately, so nobody waits for apps that aren't even on screen.
+    static func outOfView() async -> [DesktopWindow] {
+        let sight = sight()
+        return await windows(of: apps().filter { !sight.owners.contains($0) }, order: sight.order)
+    }
+
+    /// Window numbers on this space, front to back. Needs no permission.
+    static func onScreen() -> [CGWindowID] { sight().order }
+
+    private static func sight() -> (order: [CGWindowID], owners: Set<pid_t>) {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let windows = list.filter { $0[kCGWindowLayer as String] as? Int == 0 }
+        return (
+            windows.compactMap { $0[kCGWindowNumber as String] as? CGWindowID },
+            Set(windows.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t })
+        )
+    }
+
+    private static func apps() -> [pid_t] {
+        NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isHidden }.map(\.processIdentifier)
+    }
+
     /// Every ordinary window, front to back, then the minimized ones. Apps are
     /// asked side by side, so one slow app doesn't hold up the rest.
-    static func all() async -> [DesktopWindow] {
-        let order = onScreen()
-        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isHidden }.map(\.processIdentifier)
+    private static func windows(of apps: [pid_t], order: [CGWindowID]) async -> [DesktopWindow] {
         let found = await withTaskGroup(of: [DesktopWindow].self) { group in
             for pid in apps {
                 group.addTask(priority: .userInitiated) { windows(of: pid) }
@@ -82,32 +141,25 @@ enum DesktopWindows {
         }
     }
 
-    /// Window numbers on this space, front to back. Needs no permission.
-    static func onScreen() -> [CGWindowID] {
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return list.compactMap { info in
-            guard info[kCGWindowLayer as String] as? Int == 0 else { return nil }
-            return info[kCGWindowNumber as String] as? CGWindowID
-        }
-    }
-
-    private static func windows(of pid: pid_t) -> [DesktopWindow] {
+    static func windows(of pid: pid_t) -> [DesktopWindow] {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.2)
         let elements = WindowHandle(element: app).value(kAXWindowsAttribute, as: [AXUIElement].self) ?? []
         return elements.compactMap { element in
             AXUIElementSetMessagingTimeout(element, 0.2)
             let handle = WindowHandle(element: element)
-            guard handle.value(kAXSubroleAttribute, as: String.self) == kAXStandardWindowSubrole,
-                  let frame = handle.frame, frame.width > 120, frame.height > 80 else { return nil }
-            var id: CGWindowID = 0
-            guard _AXUIElementGetWindow(element, &id) == .success, id != 0 else { return nil }
+            let values = handle.values([
+                kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXTitleAttribute, kAXMinimizedAttribute, "AXFullScreen",
+            ])
+            guard values.count == 6, values[0] as? String == kAXStandardWindowSubrole,
+                  let frame = WindowHandle.frame(position: values[1], size: values[2]), frame.width > 120, frame.height > 80,
+                  let id = handle.windowID else { return nil }
             return DesktopWindow(
                 id: id, pid: pid, handle: handle,
-                title: handle.value(kAXTitleAttribute, as: String.self) ?? "",
+                title: values[3] as? String ?? "",
                 frame: frame,
-                isMinimized: handle.value(kAXMinimizedAttribute, as: Bool.self) ?? false,
-                isFullScreen: handle.value("AXFullScreen", as: Bool.self) ?? false
+                isMinimized: values[4] as? Bool ?? false,
+                isFullScreen: values[5] as? Bool ?? false
             )
         }
     }

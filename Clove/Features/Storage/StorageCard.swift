@@ -164,7 +164,7 @@ struct StoragePanel: View {
             case .clean(let clean, _):
                 Button(clean.verb) { openClear(clean) }.disabled(store.isBusy)
             case .needsAccess:
-                Button("Allow…", action: StorageStore.openFullDiskAccessSettings)
+                Button("Allow…") { PermissionGuide.shared.show(.fullDisk) }
             case .busy:
                 Loader()
             case .unmeasured, .nothing:

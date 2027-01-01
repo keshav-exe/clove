@@ -691,12 +691,6 @@ final class StorageStore {
         NSWorkspace.shared.activateFileViewerSelecting([item.url])
     }
 
-    static func openFullDiskAccessSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
     // MARK: - Snapshot
 
     /// The last scan's sizes, so the bar has something to drain from next launch.

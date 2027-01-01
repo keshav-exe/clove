@@ -12,7 +12,7 @@ Every skill across Claude Code, Cursor, and Codex in one place. Find new ones on
 curl -fsSL https://github.com/keshav-exe/clove/releases/latest/download/install.sh | bash
 ```
 
-[**Download for Mac**](https://github.com/keshav-exe/clove/releases/latest) · [Website](https://clove.kshv.me) · [What's new in 4.3](https://github.com/keshav-exe/clove/releases/tag/v4.3)
+[**Download for Mac**](https://github.com/keshav-exe/clove/releases/latest) · [Website](https://clove.kshv.me) · [What's new in 4.3.1](https://github.com/keshav-exe/clove/releases/tag/v4.3.1)
 
 Open source · MIT · Free · No account · macOS 26
 
@@ -145,7 +145,7 @@ Xcode 26 and the macOS 26 SDK.
 To ship a release from a Mac with the Developer ID certificate:
 
 ```bash
-./tools/release.sh 4.3 docs/release-notes/4.3.md
+./tools/release.sh 4.3.1 docs/release-notes/4.3.1.md
 ```
 
 It bumps the version, builds and signs the app, notarizes the `.dmg`, tags the version, and publishes the GitHub release with the `.dmg`, `checksums.txt`, and `install.sh` attached, which is what the `curl` line above fetches. It needs `gh`, `create-dmg`, and a notary profile saved with `xcrun notarytool store-credentials AC_PASSWORD`.

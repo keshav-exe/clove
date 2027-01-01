@@ -77,7 +77,7 @@ private struct StorageAdviceRow: View {
             switch advice {
             case .busy: Loader()
             case .clean(let clean, _): Button("\(clean.verb)…") { storage.pendingClean = clean }
-            case .needsAccess: Button("Open Settings…", action: StorageStore.openFullDiskAccessSettings)
+            case .needsAccess: Button("Allow…") { PermissionGuide.shared.show(.fullDisk) }
             case .unmeasured, .nothing: EmptyView()
             }
         }
@@ -109,7 +109,7 @@ private struct LargestCard: View {
                 HStack {
                     Text("Some folders couldn’t be read.").prose(13).foregroundStyle(Palette.inkSecondary)
                     Spacer()
-                    Button("Open Settings…", action: StorageStore.openFullDiskAccessSettings)
+                    Button("Allow…") { PermissionGuide.shared.show(.fullDisk) }
                 }
                 .cardRow()
             } else if rows.isEmpty {

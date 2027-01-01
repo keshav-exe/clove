@@ -11,7 +11,7 @@ enum WindowMover {
         let frame: CGRect
     }
 
-    static let duration: CFTimeInterval = 0.34
+    static let duration: CFTimeInterval = 0.24
 
     /// The latest move of each window. A newer one takes over from wherever
     /// the window has got to, so nothing ever waits for an animation.
@@ -71,28 +71,43 @@ enum WindowMover {
             }
         }
         guard isCurrent() else { return nil }
-        // Size first, or a window too big for its new spot is pushed back on
-        // screen; and once more, in case the old spot held it back.
-        // An app still catching up on the glide can drop the last word, so check.
-        for attempt in 0..<3 {
-            handle.setSize(move.frame.size)
-            handle.setOrigin(move.frame.origin)
-            handle.setSize(move.frame.size)
-            // Given a moment, since a clamp can arrive after the answer.
-            Thread.sleep(forTimeInterval: 0.04)
-            if attempt == 2 || handle.frame?.isNear(move.frame) == true { break }
-            guard isCurrent() else { return nil }
-        }
+        place(handle, at: move.frame)
         if move.window.isMinimized { handle.set(kAXMinimizedAttribute, kCFBooleanFalse) }
-        return handle.frame
+        // An app still catching up on the glide can drop the last word, so check.
+        // The same answer twice is an app that won't go any smaller.
+        var landed = handle.frame
+        for _ in 0..<3 where landed?.isNear(move.frame) != true {
+            Thread.sleep(forTimeInterval: 0.016)
+            guard isCurrent() else { return nil }
+            place(handle, at: move.frame)
+            let now = handle.frame
+            if now == landed { break }
+            landed = now
+        }
+        // A clamp can also arrive after the answer. Nobody waits for this one.
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.06) {
+            if tickets.withLock({ $0[move.window.id] == ticket }), let frame = handle.frame, !frame.isNear(move.frame) {
+                place(handle, at: move.frame)
+            }
+        }
+        return landed
     }
 
-    /// A spring with no bounce: quick off the mark, then easing into place.
-    /// A window that overshot would hang off the screen.
+    /// Size first, or a window too big for its new spot is pushed back on
+    /// screen; and once more, in case the old spot held it back.
+    private static func place(_ handle: WindowHandle, at frame: CGRect) {
+        handle.setSize(frame.size)
+        handle.setOrigin(frame.origin)
+        handle.setSize(frame.size)
+    }
+
+    /// A spring with no bounce, already moving when it starts: the window jumps
+    /// at the key and spends the rest of the time easing into place. One that
+    /// overshot would hang off the screen.
     static func progress(_ t: Double) -> Double {
         guard t < 1 else { return 1 }
-        let rate = 7.5
-        let value = { (t: Double) in 1 - (1 + rate * t) * exp(-rate * t) }
+        let rate = 7.5, push = 5.0
+        let value = { (t: Double) in 1 - (1 + (rate - push) * t) * exp(-rate * t) }
         return value(max(t, 0)) / value(1)
     }
 

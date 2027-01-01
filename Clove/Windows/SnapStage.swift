@@ -17,6 +17,11 @@ final class SnapStage {
     private var window: NSPanel?
     private var hideTask: Task<Void, Never>?
 
+    /// Made while the windows are being looked up, so the first show is instant.
+    func prepare() {
+        if window == nil { _ = makeWindow() }
+    }
+
     func show(_ session: SnapSession, canPutBack: Bool) {
         hideTask?.cancel()
         guard !(model.isShown && model.session === session) else { return }
@@ -83,9 +88,9 @@ struct SnapStageView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// Loose enough to feel like liquid finding its level.
+    /// Quick, with just enough give to feel like liquid finding its level.
     private var liquid: Animation? {
-        reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.72)
+        reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.8)
     }
 
     private func panes(_ session: SnapSession) -> some View {
@@ -137,7 +142,7 @@ struct SnapPicker: View {
                     .fill(.white.opacity(0.12))
                     .frame(height: Self.rowHeight)
                     .offset(y: CGFloat(session.selection - firstRow) * Self.rowHeight)
-                    .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.76), value: session.selection)
+                    .animation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.82), value: session.selection)
                 VStack(spacing: 0) {
                     ForEach(firstRow..<min(firstRow + Self.maxRows, session.choices), id: \.self) { index in
                         row(index)

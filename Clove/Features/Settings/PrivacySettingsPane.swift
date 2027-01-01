@@ -13,7 +13,7 @@ struct PrivacySettingsPane: View {
                     if accessibility {
                         StatusBadge(text: "Allowed")
                     } else {
-                        Button("Allow…") { AccessibilityAccess.openSettings() }
+                        Button("Allow…") { PermissionGuide.shared.show(.accessibility) }
                     }
                 }
             } header: {

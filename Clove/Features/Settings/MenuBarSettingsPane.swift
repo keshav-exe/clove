@@ -121,8 +121,7 @@ struct MenuBarBoardView: View {
                     symbol: "hand.raised.fill", tint: Palette.Vivid.yellow
                 ) {
                     Button("Allow…") {
-                        AccessibilityAccess.requestPrompt()
-                        AccessibilityAccess.openSettings()
+                        PermissionGuide.shared.show(.accessibility)
                     }
                     .controlSize(.small)
                 }

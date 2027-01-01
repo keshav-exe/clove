@@ -14,10 +14,9 @@ struct WindowsSettingsPane: View {
             Section {
                 SnapPreview()
                 if !isAllowed {
-                    SettingsRow(title: "Let Clove move windows", hint: "Turn on Clove under Accessibility, then come back here", symbol: "hand.raised.fill", tint: Palette.Vivid.yellow) {
+                    SettingsRow(title: "Let Clove move windows", symbol: "hand.raised.fill", tint: Palette.Vivid.yellow) {
                         Button("Allow…") {
-                            AccessibilityAccess.requestPrompt()
-                            AccessibilityAccess.openSettings()
+                            PermissionGuide.shared.show(.accessibility)
                         }
                         .controlSize(.small)
                     }

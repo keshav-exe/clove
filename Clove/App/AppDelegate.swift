@@ -89,6 +89,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openPanel(on: block)
             }
         }
+        // `-permissionGuide <accessibility|fullDisk>`: show the guide, for screenshots.
+        if let index = CommandLine.arguments.firstIndex(of: "-permissionGuide"), CommandLine.arguments.indices.contains(index + 1),
+           let permission = MacPermission(rawValue: CommandLine.arguments[index + 1]) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PermissionGuide.shared.show(permission) }
+        }
         // `-notchMotion`: open and close the notch a few times, for recording how it moves.
         if CommandLine.arguments.contains("-notchMotion") {
             Task { [weak self] in

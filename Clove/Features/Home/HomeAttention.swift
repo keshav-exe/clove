@@ -25,8 +25,8 @@ struct HomeAttention: Identifiable {
         @MainActor
         func perform() {
             switch self {
-            case .fullDiskAccess: StorageStore.openFullDiskAccessSettings()
-            case .accessibility: AccessibilityAccess.openSettings()
+            case .fullDiskAccess: PermissionGuide.shared.show(.fullDisk)
+            case .accessibility: PermissionGuide.shared.show(.accessibility)
             }
         }
     }
