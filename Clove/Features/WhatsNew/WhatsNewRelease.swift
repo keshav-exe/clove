@@ -506,6 +506,39 @@ enum WhatsNewCatalog {
                 ),
             ]
         ),
+        WhatsNewRelease(
+            version: "4.4",
+            title: "What's New in Clove 4.4",
+            subtitle: "Every window in its place.",
+            symbolName: "rectangle.3.group",
+            features: [
+                FeatureHighlight(
+                    symbolName: "rectangle.3.group",
+                    title: "Layouts",
+                    detail: "Keep ⌘⇧ held after ⌘⇧`, then press [ or ] for stacks, columns, corners and more."
+                ),
+                FeatureHighlight(
+                    symbolName: "macwindow.on.rectangle",
+                    title: "See What Goes Where",
+                    detail: "Every spot shows its app before you let go."
+                ),
+                FeatureHighlight(
+                    symbolName: "arrow.left.and.right.square",
+                    title: "Resize Together",
+                    detail: "Drag an edge and the windows beside it make room."
+                ),
+                FeatureHighlight(
+                    symbolName: "square.and.arrow.down",
+                    title: "Saved Arrangements",
+                    detail: "Save your windows in Settings › Windows, and bring them back from search."
+                ),
+                FeatureHighlight(
+                    symbolName: "menubar.rectangle",
+                    title: "Menu Bar Icons Hide Properly",
+                    detail: "None left behind, and Wi‑Fi and the battery can hide too."
+                ),
+            ]
+        ),
     ]
 
     static var latest: WhatsNewRelease? {

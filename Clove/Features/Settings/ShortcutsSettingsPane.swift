@@ -14,6 +14,7 @@ struct ShortcutsSettingsPane: View {
                         .fixedSize()
                 }
                 .disabled(!settings.hotKeyEnabled)
+                ShortcutClash(chords: settings.hotKeyEnabled ? [settings.hotKey].compactMap(\.self) : [])
                 if settings.hotKeyEnabled, settings.hotKey != nil, !settings.hotKeyIsRegistered {
                     SettingsRow(title: "Another app is using that shortcut", hint: "Pick a different one, or quit the other app", symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow) { EmptyView() }
                 }
@@ -26,6 +27,7 @@ struct ShortcutsSettingsPane: View {
                     KeyRecorderView(chord: $settings.searchHotKey)
                         .fixedSize()
                 }
+                ShortcutClash(chords: [settings.searchHotKey].compactMap(\.self))
                 if settings.searchHotKey != nil, !settings.searchHotKeyIsRegistered {
                     SettingsRow(
                         title: settings.hotKeyEnabled && settings.searchHotKey == settings.hotKey ? "Clove's panel already uses that shortcut" : "Another app is using that shortcut",

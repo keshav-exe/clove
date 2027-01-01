@@ -12,7 +12,7 @@ Every skill across Claude Code, Cursor, and Codex in one place. Find new ones on
 curl -fsSL https://github.com/keshav-exe/clove/releases/latest/download/install.sh | bash
 ```
 
-[**Download for Mac**](https://github.com/keshav-exe/clove/releases/latest) · [Website](https://clove.kshv.me) · [What's new in 4.3.1](https://github.com/keshav-exe/clove/releases/tag/v4.3.1)
+[**Download for Mac**](https://github.com/keshav-exe/clove/releases/latest) · [Website](https://clove.kshv.me) · [What's new in 4.4](https://github.com/keshav-exe/clove/releases/tag/v4.4)
 
 Open source · MIT · Free · No account · macOS 26
 
@@ -87,7 +87,7 @@ Your disk as one bar, drawn to scale: apps, code and toolchains, photos, movies,
 
 Pick the blocks your menu bar panel holds: Skills, Storage, Running, Cleanup, and Trending. Their tiles sit along the bottom of the panel, `⌘1` to `⌘5` switch between them, and Settings → General lists them too. The Storage block is the same live bar, at panel width. Click the menu bar icon for a short menu: search, the panel, your tools, and everything else under More.
 
-Settings → Menu Bar tidies the rest of your menu bar. Turn on the arrow and you see your own icons in two rows: click one to tuck it behind the arrow, or to bring it back. Click the arrow, or the empty part of the menu bar, to see what's tucked away; it hides again once you're done. You can also give Clove's own tools, like Storage or Activity, an icon each.
+Settings → Menu Bar tidies the rest of your menu bar. Turn on the arrow and you see your own icons in two rows: click one to tuck it behind the arrow, or to bring it back. Apple's own, like Wi‑Fi and the battery, are there too. Click the arrow, or the empty part of the menu bar, to see what's tucked away; it hides again once you're done. You can also give Clove's own tools, like Storage or Activity, an icon each.
 
 Press `⇧⌥Space` anywhere for the search bar. Type to find a skill, a group, a page or an action like Empty Trash, then press Return. `⌘1` to `⌘9` run a result directly, and `⌥Return` copies a skill instead of inserting it. Change the shortcut in Settings → Shortcuts.
 
@@ -101,7 +101,9 @@ To see a number at a glance, Settings → General → Beside the icon shows free
 
 Press ``⌘⇧` `` and your next window slides into the space beside the one you're in. Press again for the window after that. Your window keeps the keyboard.
 
-Keep `⌘⇧` held to choose: `↑` `↓` for the window, `←` `→` for the side, `Z` to put everything back, `esc` to leave it. Let go and it snaps. Minimized windows are in the list, and the last choice arranges every window on the screen. Change the shortcut in Settings → Windows. It needs the Accessibility permission.
+Keep `⌘⇧` held to choose: `[` `]` for the layout, `↑` `↓` for the window, `←` `→` for the side, `-` `+` for the size, `D` for the next display, `Z` to put everything back, `esc` to leave it. Let go and it snaps. Each spot on screen shows the app that will land there. Minimized windows are in the list too.
+
+Drag the edge between snapped windows and they resize together. In Settings → Windows you can save an arrangement, turn off resizing together, and change the shortcut. Snapping needs the Accessibility permission.
 
 ``⌘` `` and `⌘Tab` are left alone. ``⌘⇧` `` is macOS's shortcut for cycling an app's windows backwards, so clear or change Clove's if you use that.
 
@@ -145,7 +147,7 @@ Xcode 26 and the macOS 26 SDK.
 To ship a release from a Mac with the Developer ID certificate:
 
 ```bash
-./tools/release.sh 4.3.1 docs/release-notes/4.3.1.md
+./tools/release.sh 4.4 docs/release-notes/4.4.md
 ```
 
 It bumps the version, builds and signs the app, notarizes the `.dmg`, tags the version, and publishes the GitHub release with the `.dmg`, `checksums.txt`, and `install.sh` attached, which is what the `curl` line above fetches. It needs `gh`, `create-dmg`, and a notary profile saved with `xcrun notarytool store-credentials AC_PASSWORD`.

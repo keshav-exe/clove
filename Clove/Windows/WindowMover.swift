@@ -39,7 +39,26 @@ enum WindowMover {
         }
     }
 
+    /// Windows on their way somewhere right now.
+    private static let underway = OSAllocatedUnfairLock(initialState: [CGWindowID: Int]())
+
+    static func isMoving(_ id: CGWindowID) -> Bool {
+        underway.withLock { $0[id, default: 0] > 0 }
+    }
+
+    /// Lets go of windows, when someone takes hold of one.
+    static func release(_ ids: [CGWindowID]) {
+        tickets.withLock { all in ids.forEach { all[$0, default: 0] += 1 } }
+    }
+
     private static func glide(_ move: Move, ticket: Int, animated: Bool) -> CGRect? {
+        underway.withLock { $0[move.window.id, default: 0] += 1 }
+        defer {
+            underway.withLock { all in
+                let left = all[move.window.id, default: 1] - 1
+                all[move.window.id] = left > 0 ? left : nil
+            }
+        }
         let handle = move.window.handle
         let isCurrent = { tickets.withLock { $0[move.window.id] == ticket } }
 
@@ -74,15 +93,13 @@ enum WindowMover {
         place(handle, at: move.frame)
         if move.window.isMinimized { handle.set(kAXMinimizedAttribute, kCFBooleanFalse) }
         // An app still catching up on the glide can drop the last word, so check.
-        // The same answer twice is an app that won't go any smaller.
+        // Three noes, spread out, is an app that won't take this size.
         var landed = handle.frame
-        for _ in 0..<3 where landed?.isNear(move.frame) != true {
-            Thread.sleep(forTimeInterval: 0.016)
+        for wait in [0.016, 0.03, 0.05] where landed?.isNear(move.frame) != true {
+            Thread.sleep(forTimeInterval: wait)
             guard isCurrent() else { return nil }
             place(handle, at: move.frame)
-            let now = handle.frame
-            if now == landed { break }
-            landed = now
+            landed = handle.frame
         }
         // A clamp can also arrive after the answer. Nobody waits for this one.
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.06) {
@@ -119,7 +136,8 @@ enum WindowMover {
     }
 }
 
-private extension CGRect {
+extension CGRect {
+    /// Close enough to be the same place, rounding aside.
     func isNear(_ other: CGRect) -> Bool {
         abs(minX - other.minX) < 2 && abs(minY - other.minY) < 2 && abs(width - other.width) < 2 && abs(height - other.height) < 2
     }

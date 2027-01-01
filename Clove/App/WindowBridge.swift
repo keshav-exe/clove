@@ -12,6 +12,8 @@ final class WindowBridge {
 
     var toggleQuickPanel: () -> Void = {}
     /// Set by the app delegate, which owns the global hotkey.
+    var saveArrangement: () -> Void = {}
+    var restoreArrangement: (SavedArrangement) -> Void = { _ in }
     var suspendHotKey: (Bool) -> Void = { _ in }
 
     private init() {}

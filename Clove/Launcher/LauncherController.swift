@@ -7,6 +7,7 @@ import SwiftUI
 final class LauncherController: NSObject, NSWindowDelegate {
     var onOpenPage: (SidebarItem) -> Void = { _ in }
     var onCommand: (LauncherCommand) -> Void = { _ in }
+    var onArrangement: (SavedArrangement) -> Void = { _ in }
     var iconsAreHidden: () -> Bool? = { nil }
 
     /// Where the pointer was at the last key press or opening.
@@ -56,6 +57,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
         launcher.onClose = { [weak self] in self?.close() }
         launcher.onPage = { [weak self] in self?.onOpenPage($0) }
         launcher.onCommand = { [weak self] in self?.onCommand($0) }
+        launcher.onArrangement = { [weak self] in self?.onArrangement($0) }
         launcher.onInsert = { SkillInserter.insert($0) }
         launcher.iconsAreHidden = { [weak self] in self?.iconsAreHidden() }
         self.launcher = launcher

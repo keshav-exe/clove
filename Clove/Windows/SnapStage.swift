@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The clear sheet over the screen that the picker and its glass panes are
-/// drawn on. Clicks go straight through, and it's gone once you let go.
+/// drawn on. Gone once you let go.
 @MainActor
 final class SnapStage {
     @MainActor
@@ -24,13 +24,16 @@ final class SnapStage {
 
     func show(_ session: SnapSession, canPutBack: Bool) {
         hideTask?.cancel()
-        guard !(model.isShown && model.session === session) else { return }
         let window = window ?? makeWindow()
         let flip = NSScreen.screens.first?.frame.maxY ?? 0
         let area = session.area
-        window.setFrame(CGRect(x: area.minX, y: flip - area.maxY, width: area.width, height: area.height), display: false)
+        let frame = CGRect(x: area.minX, y: flip - area.maxY, width: area.width, height: area.height)
+        // Again only for another screen; the picker keeps itself up to date.
+        if window.frame != frame { window.setFrame(frame, display: false) }
+        guard !(model.isShown && model.session === session) else { return }
         model.session = session
         model.canPutBack = canPutBack
+        window.ignoresMouseEvents = false
         window.orderFrontRegardless()
         // On the next turn, so the panes start from where your window is.
         DispatchQueue.main.async { [model] in model.isShown = true }
@@ -39,6 +42,8 @@ final class SnapStage {
     func hide() {
         guard window?.isVisible == true else { return }
         model.isShown = false
+        // Fading out, it's already out of the way.
+        window?.ignoresMouseEvents = true
         hideTask?.cancel()
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
@@ -61,7 +66,7 @@ final class SnapStage {
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.appearance = NSAppearance(named: .darkAqua)
-        let host = NSHostingView(rootView: SnapStageView(model: model))
+        let host = ClickThroughHost(rootView: SnapStageView(model: model))
         host.safeAreaRegions = []
         host.sizingOptions = []
         panel.contentView = host
@@ -70,15 +75,23 @@ final class SnapStage {
     }
 }
 
+/// Takes the first click, though its window never becomes the active one.
+private final class ClickThroughHost<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 struct SnapStageView: View {
     let model: SnapStage.Model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// So the labels can stay out from under it.
+    @State private var pickerSize = CGSize(width: 400, height: 380)
 
     var body: some View {
         ZStack {
             if let session = model.session {
                 panes(session)
                 SnapPicker(session: session, canPutBack: model.canPutBack)
+                    .onGeometryChange(for: CGSize.self, of: \.size) { pickerSize = $0 }
                     .scaleEffect(model.isShown || reduceMotion ? 1 : 0.9)
                     .opacity(model.isShown ? 1 : 0)
             }
@@ -95,144 +108,109 @@ struct SnapStageView: View {
 
     private func panes(_ session: SnapSession) -> some View {
         let ghosts = session.ghosts
+        // With two there's no mistaking which one you're choosing.
+        let picked = ghosts.count > 2 && session.arrangement != .everything ? session.picked?.id : nil
+        let covered = CGRect(
+            x: (session.area.width - pickerSize.width) / 2, y: (session.area.height - pickerSize.height) / 2,
+            width: pickerSize.width, height: pickerSize.height
+        )
         return ZStack(alignment: .topLeading) {
             Color.clear
             // By place, not by window: the pane stays put and what's in it changes.
             ForEach(Array(ghosts.enumerated()), id: \.offset) { _, ghost in
-                let rect = model.isShown ? ghost.frame : ghost.frame.insetBy(dx: ghost.frame.width * 0.04, dy: ghost.frame.height * 0.04)
-                SnapPane(isAnchor: ghost.isAnchor)
+                let full = ghost.frame.offsetBy(dx: -session.area.minX, dy: -session.area.minY)
+                let rect = model.isShown ? full : full.insetBy(dx: full.width * 0.04, dy: full.height * 0.04)
+                let label = SnapPane.labelCentre(in: full, avoiding: covered)
+                SnapPane(ghost: ghost, isPicked: ghost.id == picked, label: CGPoint(x: label.x - full.midX, y: label.y - full.midY))
                     .frame(width: max(0, rect.width - 12), height: max(0, rect.height - 12))
-                    .offset(x: rect.minX - session.area.minX + 6, y: rect.minY - session.area.minY + 6)
+                    .offset(x: rect.minX + 6, y: rect.minY + 6)
                     .transition(.opacity)
             }
         }
+        .allowsHitTesting(false)
         .opacity(model.isShown ? 1 : 0)
         .animation(liquid, value: ghosts.map(\.frame))
+        .animation(liquid, value: pickerSize)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: ghosts.map(\.id))
     }
 }
 
-/// Where a window will land. Yours stays clear, since it's already there.
-private struct SnapPane: View {
-    let isAnchor: Bool
+/// Where a window will land, saying which one. Yours is clear glass and the
+/// others dark, so you can tell them apart; the one you're choosing is lighter.
+struct SnapPane: View {
+    let ghost: SnapSession.Ghost
+    let isPicked: Bool
+    /// How far the label sits from the middle.
+    let label: CGPoint
+
+    static let labelSize = CGSize(width: 220, height: 132)
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        if isAnchor {
-            // Clear glass: only its edge shows, so your window stays readable.
-            Color.clear.glassEffect(.clear, in: shape)
-        } else {
-            LiquidGlass(shape: shape, tint: 0)
-        }
-    }
-}
-
-/// The list in the middle: every window, by name.
-struct SnapPicker: View {
-    let session: SnapSession
-    let canPutBack: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    static let rowHeight: CGFloat = 44
-    static let maxRows = 8
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(.white.opacity(0.12))
-                    .frame(height: Self.rowHeight)
-                    .offset(y: CGFloat(session.selection - firstRow) * Self.rowHeight)
-                    .animation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.82), value: session.selection)
-                VStack(spacing: 0) {
-                    ForEach(firstRow..<min(firstRow + Self.maxRows, session.choices), id: \.self) { index in
-                        row(index)
-                    }
-                }
-            }
-            .padding(10)
-            footer
-        }
-        .frame(width: 360)
-        .liquidGlass(radius: 24, tint: 0.5)
-        .shadow(color: .black.opacity(0.45), radius: 30, y: 14)
-    }
-
-    /// Long lists scroll a row at a time, keeping the next window in sight.
-    private var firstRow: Int {
-        min(max(0, session.selection - Self.maxRows + 2), max(0, session.choices - Self.maxRows))
-    }
-
-    @ViewBuilder
-    private func row(_ index: Int) -> some View {
-        let isPicked = index == session.selection
-        HStack(spacing: 12) {
-            if session.candidates.indices.contains(index) {
-                let window = session.candidates[index]
-                let app = NSRunningApplication(processIdentifier: window.pid)
-                let name = app?.localizedName ?? ""
-                Image(nsImage: app?.icon ?? NSImage())
-                    .resizable()
-                    .frame(width: 28, height: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(window.title.isEmpty ? name : window.title)
-                        .font(.system(size: 13, weight: .medium))
-                    if !window.title.isEmpty, window.title != name {
-                        Text(name).font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 8)
-                if window.isMinimized {
-                    Image(systemName: "dock.arrow.down.rectangle")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel("Minimized")
-                }
+        ZStack {
+            if ghost.isAnchor {
+                Color.clear.glassEffect(.clear, in: shape)
+                shape.fill(.white.opacity(0.08))
             } else {
-                Image(systemName: "rectangle.3.group")
-                    .font(.system(size: 15, weight: .medium))
-                    .frame(width: 28, height: 28)
-                Text("All \(session.tileable.count) windows")
-                    .font(.system(size: 13, weight: .medium))
-                Spacer(minLength: 8)
+                LiquidGlass(shape: shape, tint: 0)
+                shape.fill(.white.opacity(isPicked ? 0.12 : 0))
+            }
+            name
+                .id(ghost.id)
+                .transition(.opacity)
+                .offset(x: label.x, y: label.y)
+        }
+    }
+
+    private var name: some View {
+        let app = NSRunningApplication(processIdentifier: ghost.pid)
+        let appName = app?.localizedName ?? ""
+        return VStack(spacing: 2) {
+            Image(nsImage: app?.icon ?? NSImage())
+                .resizable()
+                .frame(width: 64, height: 64)
+                .padding(.bottom, 4)
+            Text(appName)
+                .font(.system(size: 15, weight: .semibold))
+            if !ghost.title.isEmpty, ghost.title != appName {
+                Text(ghost.title)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
             }
         }
         .lineLimit(1)
         .truncationMode(.middle)
-        .foregroundStyle(isPicked ? .primary : .secondary)
-        .padding(.horizontal, 10)
-        .frame(height: Self.rowHeight)
-    }
-
-    private var footer: some View {
-        HStack(spacing: 14) {
-            hint(["↑", "↓"], "macwindow.on.rectangle", "Window")
-            Spacer(minLength: 0)
-            hint(["←", "→"], "rectangle.lefthalf.inset.filled.arrow.left", "Side")
-            if canPutBack {
-                Spacer(minLength: 0)
-                hint(["Z"], "arrow.uturn.backward", "Put back")
-            }
-        }
-        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(.white)
         .padding(.horizontal, 18)
-        .frame(height: 36)
-        .background(.white.opacity(0.05))
+        .padding(.vertical, 12)
+        .background {
+            // Your own window shows through its pane, so the label brings its own dark.
+            if ghost.isAnchor {
+                LiquidGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous), tint: 0.4)
+            }
+        }
+        .frame(maxWidth: Self.labelSize.width)
     }
 
-    /// The keys, then a picture of what they change.
-    private func hint(_ keys: [String], _ symbol: String, _ action: String) -> some View {
-        HStack(spacing: 4) {
-            ForEach(keys, id: \.self) { key in
-                Text(key)
-                    .frame(width: 20, height: 20)
-                    .background(.white.opacity(0.1), in: .rect(cornerRadius: 5, style: .continuous))
-            }
-            Image(systemName: symbol)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 3)
+    /// The middle of the pane, or of the biggest part of it the picker leaves free.
+    static func labelCentre(in pane: CGRect, avoiding picker: CGRect) -> CGPoint {
+        let middle = CGPoint(x: pane.midX, y: pane.midY)
+        let atRest = CGRect(x: middle.x - labelSize.width / 2, y: middle.y - labelSize.height / 2, width: labelSize.width, height: labelSize.height)
+        guard atRest.intersects(picker) else { return middle }
+        let free = [
+            CGRect(x: pane.minX, y: pane.minY, width: pane.width, height: picker.minY - pane.minY),
+            CGRect(x: pane.minX, y: picker.maxY, width: pane.width, height: pane.maxY - picker.maxY),
+            CGRect(x: pane.minX, y: pane.minY, width: picker.minX - pane.minX, height: pane.height),
+            CGRect(x: picker.maxX, y: pane.minY, width: pane.maxX - picker.maxX, height: pane.height),
+        ]
+        // How much of the label fits comes first, then how much room is left over.
+        func fit(_ part: CGRect) -> CGFloat {
+            min(1, max(0, part.size.width) / labelSize.width) * min(1, max(0, part.size.height) / labelSize.height)
         }
-        .accessibilityElement()
-        .accessibilityLabel("\(keys.joined(separator: " ")), \(action)")
+        let best = free.max { a, b in
+            let (first, second) = (fit(a), fit(b))
+            return first == second ? a.width * a.height < b.width * b.height : first < second
+        }
+        return best.map { CGPoint(x: $0.midX, y: $0.midY) } ?? middle
     }
 }

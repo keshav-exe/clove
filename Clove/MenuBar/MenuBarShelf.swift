@@ -14,6 +14,8 @@ final class MenuBarShelf: NSObject {
     }
 
     private(set) var isCollapsed = false
+    /// Nothing's been chosen to tuck away, so there's nothing to show or hide.
+    private var isEmpty = false
     /// Keeps the icons out while you're choosing which ones to tuck away.
     var isHeldOpen = false {
         didSet {
@@ -21,7 +23,7 @@ final class MenuBarShelf: NSObject {
             if isHeldOpen {
                 expand()
             } else {
-                collapse()
+                collapseSoon(after: .zero)
             }
         }
     }
@@ -73,17 +75,57 @@ final class MenuBarShelf: NSObject {
     // MARK: - Hiding
 
     /// Collapses once the bar has settled, as at launch.
-    func collapseSoon() {
+    func collapseSoon(after delay: Duration = MenuBarHiding.settle) {
         checkTask?.cancel()
         checkTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await self?.tuckAway()
+        }
+    }
+
+    /// Lines everything up, then collapses. With nothing left of the arrow it
+    /// stays as it is, and the arrow leads to choosing some icons.
+    private func tuckAway() async {
+        guard !isCollapsed, !isHeldOpen else { return }
+        await lineUp()
+        guard !Task.isCancelled, !isCollapsed, !isHeldOpen else { return }
+        if AccessibilityAccess.isGranted, let line = marks?.line {
+            let icons = await MenuBarIcons.all()
+            guard !Task.isCancelled, !isCollapsed, !isHeldOpen else { return }
+            isEmpty = !icons.contains { $0.frame.midX < line.minX }
+        } else {
+            isEmpty = false
+        }
+        drawArrow()
+        if isEmpty {
+            endReveal()
+            Status.shared.problem = nil
+        } else {
+            collapse()
+        }
+    }
+
+    /// Pulls Clove's items together, so whatever's left of the arrow is what hides.
+    func lineUp() async {
+        guard !isCollapsed else { return }
+        for _ in items {
+            arrange()
+            let frames = items.compactMap(\.barFrame)
+            guard frames.count == items.count, let stray = MenuBarHiding.stray(frames) else { return }
+            // Never while you're dragging something yourself.
+            guard AccessibilityAccess.isGranted, NSEvent.pressedMouseButtons == 0 else { return }
+            await MenuBarDrag.drag(
+                from: CGPoint(x: frames[stray].midX, y: frames[stray].midY),
+                to: CGPoint(x: frames[stray + 1].minX - 2, y: frames[stray + 1].midY)
+            )
             try? await Task.sleep(for: MenuBarHiding.settle)
             guard !Task.isCancelled else { return }
-            self?.collapse()
         }
     }
 
     @discardableResult
-    func collapse() -> Bool {
+    private func collapse() -> Bool {
         guard !isCollapsed else { return true }
         guard !isHeldOpen else { return false }
         endReveal()
@@ -94,7 +136,8 @@ final class MenuBarShelf: NSObject {
             Status.shared.problem = .dividerMisplaced
             return false
         }
-        Status.shared.problem = nil
+        let frames = items.compactMap(\.barFrame)
+        Status.shared.problem = MenuBarHiding.stray(frames) != nil && !AccessibilityAccess.isGranted ? .iconsBetween : nil
         isCollapsed = true
         drawArrow()
         watchForPeek()
@@ -125,6 +168,7 @@ final class MenuBarShelf: NSObject {
         separator.length = NSStatusItem.variableLength
         spacers.forEach { $0.length = 0 }
         isCollapsed = false
+        isEmpty = false
         drawArrow()
     }
 
@@ -156,7 +200,8 @@ final class MenuBarShelf: NSObject {
                     left = nil
                 } else if let since = left {
                     guard ContinuousClock.now - since >= MenuBarHiding.linger else { continue }
-                    collapse()
+                    // Not in this task, which collapsing ends.
+                    collapseSoon(after: .zero)
                     return
                 } else {
                     left = .now
@@ -223,10 +268,13 @@ final class MenuBarShelf: NSObject {
     }
 
     private func drawArrow() {
-        let title = isCollapsed ? "Show hidden" : "Tuck away"
-        arrow.button?.image = NSImage(systemSymbolName: isCollapsed ? "chevron.left" : "chevron.right", accessibilityDescription: nil)
+        let title = isEmpty ? "Choose icons to tuck away" : isCollapsed ? "Show hidden menu bar icons" : "Tuck away menu bar icons"
+        arrow.button?.image = NSImage(systemSymbolName: isCollapsed || isEmpty ? "chevron.left" : "chevron.right", accessibilityDescription: nil)
         arrow.button?.toolTip = title
-        arrow.button?.setAccessibilityLabel("\(title) menu bar icons")
+        arrow.button?.setAccessibilityLabel(title)
+        arrow.button?.appearsDisabled = isEmpty
+        // A line with nothing behind it is only clutter, unless you're choosing.
+        separator.button?.image = isEmpty && !isHeldOpen ? nil : Self.hairline
     }
 
     @objc
@@ -242,8 +290,14 @@ final class MenuBarShelf: NSObject {
     func toggle() {
         if isCollapsed {
             reveal()
-        } else if !collapse() {
-            showMenu()
+            return
+        }
+        checkTask?.cancel()
+        checkTask = Task { [weak self] in
+            // Looks again first: an icon may have turned up since.
+            await self?.tuckAway()
+            guard let self, !Task.isCancelled, !isCollapsed else { return }
+            if isEmpty { onSettings() } else { showMenu() }
         }
     }
 
@@ -282,10 +336,8 @@ final class MenuBarShelf: NSObject {
     /// Where the line and the arrow are, measured from the top left of the
     /// main screen. Nil while they're hidden, when positions are stale.
     var marks: (line: CGRect, arrow: CGRect)? {
-        guard !isCollapsed, let line = separator.button?.window?.frame, let arrow = arrow.button?.window?.frame, line.minX < arrow.minX else { return nil }
-        let top = NSScreen.screens.first?.frame.maxY ?? 0
-        let flipped = { (rect: CGRect) in CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height) }
-        return (flipped(line), flipped(arrow))
+        guard !isCollapsed, let line = separator.barFrame, let arrow = arrow.barFrame, line.minX < arrow.minX else { return nil }
+        return (line, arrow)
     }
 
     private static var screens: [MenuBarHiding.Screen] {
@@ -311,6 +363,13 @@ final class MenuBarShelf: NSObject {
 extension NSStatusItem {
     /// The left edge on screen, or nil before macOS places it.
     var position: CGFloat? { button?.window?.frame.minX }
+    /// The whole item, measured from the top left of the main screen, the way
+    /// Accessibility and the pointer are. Nil while it's hidden.
+    @MainActor
+    var barFrame: CGRect? {
+        guard isShowing, let frame = button?.window?.frame else { return nil }
+        return CGRect(x: frame.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - frame.maxY, width: frame.width, height: frame.height)
+    }
     var isShowing: Bool { button?.window?.occlusionState.contains(.visible) ?? false }
     /// Hidden items report where they used to be.
     var visiblePosition: CGFloat? { isShowing ? position : nil }
@@ -321,6 +380,7 @@ extension MenuBarHiding.Problem {
         switch self {
         case .dividerMisplaced: "The line is on the wrong side of the arrow"
         case .didNotHide: "macOS kept the icons in view"
+        case .iconsBetween: "Some icons sit between the line and the arrow"
         }
     }
 
@@ -328,6 +388,7 @@ extension MenuBarHiding.Problem {
         switch self {
         case .dividerMisplaced: "Hold ⌘ and drag the line to the left of the arrow"
         case .didNotHide: "There may be too much room on this display, so Clove put everything back"
+        case .iconsBetween: "Allow Accessibility and Clove lines them up, or hold ⌘ and drag them left of the line"
         }
     }
 }

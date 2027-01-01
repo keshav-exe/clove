@@ -19,6 +19,15 @@ struct KeyModifiers: OptionSet, Codable, Hashable, Sendable {
         return flags
     }
 
+    init(carbon flags: Int) {
+        var value: KeyModifiers = []
+        if flags & controlKey != 0 { value.insert(.control) }
+        if flags & optionKey != 0 { value.insert(.option) }
+        if flags & shiftKey != 0 { value.insert(.shift) }
+        if flags & cmdKey != 0 { value.insert(.command) }
+        self = value
+    }
+
     var symbols: String {
         var parts = ""
         if contains(.control) { parts += "⌃" }

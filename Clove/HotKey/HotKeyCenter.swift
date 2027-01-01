@@ -8,11 +8,13 @@ final class HotKeyCenter: @unchecked Sendable {
         case snap = 3
         // Taken only while the snap shortcut is held down.
         case snapUp = 10, snapDown, snapLeft, snapRight, snapCancel, snapPutBack
+        case snapLastLayout, snapNextLayout, snapSmaller, snapBigger, snapDisplay
 
         /// The ones with a shortcut of their own, that you can change.
         static let permanent: [Key] = [.panel, .search, .snap]
         static let whileSnapping: [(key: Key, code: UInt32)] = [
             (.snapUp, 126), (.snapDown, 125), (.snapLeft, 123), (.snapRight, 124), (.snapCancel, 53), (.snapPutBack, 6),
+            (.snapLastLayout, 33), (.snapNextLayout, 30), (.snapSmaller, 27), (.snapBigger, 24), (.snapDisplay, 2),
         ]
     }
 

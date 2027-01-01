@@ -40,16 +40,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .panel: self?.togglePanel()
             case .search: self?.toggleLauncher()
             case .snap: self?.snapper.press()
-            case .snapUp: self?.snapper.step(by: -1)
-            case .snapDown: self?.snapper.step(by: 1)
-            case .snapLeft: self?.snapper.put(on: .leading)
-            case .snapRight: self?.snapper.put(on: .trailing)
+            case .snapUp: self?.snapper.choose { $0.press(.up) }
+            case .snapDown: self?.snapper.choose { $0.press(.down) }
+            case .snapLeft: self?.snapper.choose { $0.press(.left) }
+            case .snapRight: self?.snapper.choose { $0.press(.right) }
+            case .snapLastLayout: self?.snapper.choose { $0.stepArrangement(by: -1) }
+            case .snapNextLayout: self?.snapper.choose { $0.stepArrangement(by: 1) }
+            case .snapSmaller: self?.snapper.choose { $0.resize(by: -1) }
+            case .snapBigger: self?.snapper.choose { $0.resize(by: 1) }
+            case .snapDisplay: self?.snapper.choose { $0.nextScreen() }
             case .snapCancel: self?.snapper.cancel()
             case .snapPutBack: self?.snapper.putBack()
             }
         }
         snapper.modifiers = { [weak self] in self?.model.settings.snapHotKey?.modifiers ?? [] }
         snapper.onHolding = { [weak self] in self?.takeSnappingKeys($0) }
+        snapper.links.isOn = { [weak self] in self?.model.settings.snapLinksWindows ?? false }
+        WindowBridge.shared.saveArrangement = { [weak self] in self?.saveArrangement() }
+        WindowBridge.shared.restoreArrangement = { [weak self] in self?.snapper.restore($0) }
         configureLauncher()
         WindowBridge.shared.suspendHotKey = { [weak self] suspended in
             guard let self else { return }
@@ -273,6 +281,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .toggleIcons: menuBarExtras.toggleIcons()
             case .snapNext: snapper.snapNext()
             case .arrangeWindows: snapper.arrangeAll()
+            case .stackWindows: snapper.arrange(.stack)
+            case .columnWindows: snapper.arrange(.columns)
+            case .gridWindows: snapper.arrange(.grid)
+            case .fillScreen: snapper.put(.fill)
+            case .centreWindow: snapper.put(.centre)
+            case .leftHalf: snapper.put(.left)
+            case .rightHalf: snapper.put(.right)
+            case .nextDisplay: snapper.sendToNextScreen()
+            case .saveWindows: saveArrangement()
             case .putWindowsBack: snapper.putBack()
             case .newSkill:
                 menu.onShow(.library(.all))
@@ -282,7 +299,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .quit: menu.onQuit()
             }
         }
+        launcher.onArrangement = { [weak self] in self?.snapper.restore($0) }
         launcher.iconsAreHidden = { [weak self] in self?.menuBarExtras.iconsAreHidden }
+    }
+
+    /// Saves what's on screen, then opens Settings on it, ready for a name.
+    private func saveArrangement() {
+        Task {
+            guard let arrangement = await snapper.capture() else { return }
+            model.settings.windowArrangements.append(arrangement)
+            SettingsOpener.open(.windows)
+        }
     }
 
     private func toggleLauncher() {

@@ -10,6 +10,24 @@ struct MenuBarHidingTests {
         #expect(MenuBarIcons.displayName("MenuBarExtra") == "MenuBarExtra")
     }
 
+    @Test func macOSIconsCanBeTuckedButNotTheClock() {
+        #expect(MenuBarIcons.moduleKind("com.apple.menuextra.wifi") == "wifi")
+        #expect(MenuBarIcons.moduleKind("com.apple.menuextra.clock") == nil)
+        #expect(MenuBarIcons.moduleKind("com.apple.menuextra.controlcenter") == nil)
+        #expect(MenuBarIcons.moduleKind("something.else") == nil)
+        #expect(MenuBarIcons.moduleName("Wi-Fi, connected, 3 bars", kind: "wifi") == "Wi-Fi")
+        #expect(MenuBarIcons.moduleName("", kind: "battery") == "Battery")
+    }
+
+    @Test func anIconBetweenTheLineAndTheArrowIsNoticed() {
+        let frame = { (x: CGFloat, width: CGFloat) in CGRect(x: x, y: 0, width: width, height: 33) }
+        #expect(MenuBarHiding.stray([frame(1092, 24), frame(1116, 16), frame(1132, 50)]) == nil)
+        // Passwords got in between.
+        #expect(MenuBarHiding.stray([frame(1050, 24), frame(1116, 28)]) == 0)
+        // Nearest the arrow goes first, so the next has something to lean on.
+        #expect(MenuBarHiding.stray([frame(900, 24), frame(1000, 16), frame(1132, 50)]) == 1)
+    }
+
     @Test func anIconIsDroppedJustAcrossTheLineOrTheArrow() {
         let line = CGRect(x: 1000, y: 4, width: 17, height: 24), arrow = CGRect(x: 1020, y: 4, width: 28, height: 24)
         func icon(_ isTucked: Bool) -> MenuBarIcon { MenuBarIcon(id: "a#0", pid: 1, name: "A", frame: .zero, isTucked: isTucked) }

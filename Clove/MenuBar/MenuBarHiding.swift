@@ -20,6 +20,8 @@ enum MenuBarHiding {
         case dividerMisplaced
         /// macOS kept the icons on screen anyway.
         case didNotHide
+        /// Icons sit between the line and the arrow, and only Accessibility can move them.
+        case iconsBetween
     }
 
     /// What macOS adds around an item's own length.
@@ -50,6 +52,13 @@ enum MenuBarHiding {
         let known = positions.compactMap(\.self)
         guard known.count == positions.count, Set(known).count == known.count else { return nil }
         return known.indices.sorted { known[$0] < known[$1] }
+    }
+
+    /// Clove's items stand shoulder to shoulder, or an icon between the line
+    /// and the arrow stays in view when everything left of the arrow should go.
+    /// Returns the one to pull up against its neighbour, nearest the arrow first.
+    static func stray(_ frames: [CGRect]) -> Int? {
+        frames.indices.dropLast().last { frames[$0 + 1].minX - frames[$0].maxX > 6 }
     }
 
     /// Hiding is safe only with the separator left of the arrow. Positions are

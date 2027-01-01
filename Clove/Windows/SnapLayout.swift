@@ -10,82 +10,150 @@ enum SnapLayout {
         case trailing
     }
 
-    struct Pair: Equatable, Sendable {
-        let anchor: CGRect
-        let partner: CGRect
-        let side: Side
+    /// How small and how big a window agrees to be. Apps don't say, so these
+    /// are learned from the times one wouldn't take the size it was given.
+    struct Limits: Equatable, Sendable {
+        var min = CGSize.zero
+        var max = CGSize(width: CGFloat.infinity, height: CGFloat.infinity)
+
+        /// What's left of them after seeing the window at a size they rule out.
+        func allowing(_ size: CGSize) -> Limits {
+            Limits(
+                min: CGSize(width: size.width < min.width - 1 ? 0 : min.width, height: size.height < min.height - 1 ? 0 : min.height),
+                max: CGSize(width: size.width > max.width + 1 ? .infinity : max.width, height: size.height > max.height + 1 ? .infinity : max.height)
+            )
+        }
+
+        /// Asked for one size, it took another. A few points under is only a
+        /// terminal keeping to whole rows, not a limit.
+        func learning(asked: CGSize, got: CGSize) -> Limits {
+            var limits = self
+            if got.width > asked.width + 1 { limits.min.width = got.width }
+            if got.height > asked.height + 1 { limits.min.height = got.height }
+            if got.width < asked.width - 24 { limits.max.width = got.width }
+            if got.height < asked.height - 24 { limits.max.height = got.height }
+            return limits
+        }
     }
 
-    /// Shares an area between the window you're in and the one joining it.
-    /// Yours keeps its size when it's already settled against an edge, or the
-    /// nearest clean split; the other takes all the space that's left.
-    static func pair(anchor: CGRect, area: CGRect, side: Side? = nil, gap: CGFloat = 0) -> Pair {
+    /// Panes inside panes. Windows are numbered, and yours is 0.
+    indirect enum Node: Sendable {
+        case window(Int)
+        case split(isWide: Bool, [Pane])
+
+        struct Pane: Sendable {
+            let share: CGFloat
+            let node: Node
+        }
+
+        static func even(isWide: Bool, _ nodes: [Node]) -> Node {
+            .split(isWide: isWide, nodes.map { Pane(share: 1, node: $0) })
+        }
+
+        /// The same panes the other way round, at the outermost split.
+        var mirrored: Node {
+            switch self {
+            case .window: self
+            case .split(let isWide, let panes): .split(isWide: isWide, panes.reversed())
+            }
+        }
+    }
+
+    // MARK: - Solving
+
+    /// Lays the panes out. A window that can't be as small, or as big, as its
+    /// share gets what it needs, and the others split the difference.
+    static func solve(_ node: Node, in area: CGRect, gap: CGFloat = 0, limits: [Int: Limits] = [:]) -> [Int: CGRect] {
+        var frames: [Int: CGRect] = [:]
+        // Half a gap off the screen and half off each window: a full one everywhere.
+        place(node, in: area.insetBy(dx: gap / 2, dy: gap / 2), gap: gap, limits: limits, into: &frames)
+        return frames
+    }
+
+    private static func place(_ node: Node, in rect: CGRect, gap: CGFloat, limits: [Int: Limits], into frames: inout [Int: CGRect]) {
+        switch node {
+        case .window(let index):
+            frames[index] = rect.insetBy(dx: gap / 2, dy: gap / 2)
+        case .split(let isWide, let panes):
+            let bounds = panes.map { range($0.node, isWide: isWide, gap: gap, limits: limits) }
+            let lengths = share(isWide ? rect.width : rect.height, panes.map(\.share), within: bounds)
+            var offset: CGFloat = 0
+            for (pane, length) in zip(panes, lengths) {
+                // Rounded as edges, so the last one always ends on the area's.
+                let start = offset.rounded(), end = (offset + length).rounded()
+                let slot = isWide
+                    ? CGRect(x: rect.minX + start, y: rect.minY, width: end - start, height: rect.height)
+                    : CGRect(x: rect.minX, y: rect.minY + start, width: rect.width, height: end - start)
+                place(pane.node, in: slot, gap: gap, limits: limits, into: &frames)
+                offset += length
+            }
+        }
+    }
+
+    /// The least and the most a pane can take up along one direction.
+    private static func range(_ node: Node, isWide: Bool, gap: CGFloat, limits: [Int: Limits]) -> ClosedRange<CGFloat> {
+        switch node {
+        case .window(let index):
+            guard let limit = limits[index] else { return 0...CGFloat.infinity }
+            let low = isWide ? limit.min.width : limit.min.height
+            let high = isWide ? limit.max.width : limit.max.height
+            return (low + gap)...Swift.max(low + gap, high + gap)
+        case .split(let direction, let panes):
+            let ranges = panes.map { range($0.node, isWide: isWide, gap: gap, limits: limits) }
+            guard direction == isWide else {
+                return (ranges.map(\.lowerBound).max() ?? 0)...(ranges.map(\.upperBound).max() ?? .infinity)
+            }
+            return ranges.map(\.lowerBound).reduce(0, +)...ranges.map(\.upperBound).reduce(0, +)
+        }
+    }
+
+    /// Divides a length by shares, keeping everyone within their bounds.
+    static func share(_ total: CGFloat, _ shares: [CGFloat], within bounds: [ClosedRange<CGFloat>]) -> [CGFloat] {
+        let least = bounds.map(\.lowerBound).reduce(0, +)
+        // Not enough room for everyone: all give up the same part.
+        guard least < total else { return bounds.map { $0.lowerBound * total / Swift.max(least, 1) } }
+
+        var lengths = [CGFloat](repeating: 0, count: shares.count)
+        var open = Set(shares.indices)
+        while !open.isEmpty {
+            let left = total - shares.indices.filter { !open.contains($0) }.map { lengths[$0] }.reduce(0, +)
+            let weight = open.map { shares[$0] }.reduce(0, +)
+            var excess: CGFloat = 0
+            for index in open {
+                let wanted = left * shares[index] / weight
+                lengths[index] = Swift.min(Swift.max(wanted, bounds[index].lowerBound), bounds[index].upperBound)
+                excess += lengths[index] - wanted
+            }
+            if abs(excess) < 0.01 { break }
+            // Settle those who pushed the total off, then share out again.
+            let settled = open.filter { index in
+                excess > 0 ? lengths[index] == bounds[index].lowerBound : lengths[index] == bounds[index].upperBound
+            }
+            if settled.isEmpty { break }
+            open.subtract(settled)
+        }
+        return lengths
+    }
+
+    // MARK: - Two windows
+
+    /// Your window's share of the screen, and the side left for the other one.
+    /// Yours keeps its size when it's already settled against an edge, or
+    /// takes the nearest clean split.
+    static func pairing(anchor: CGRect, area: CGRect, side: Side? = nil, gap: CGFloat = 0) -> (share: CGFloat, side: Side) {
         let isWide = area.width >= area.height
         let start = isWide ? area.minX : area.minY
         let length = isWide ? area.width : area.height
         let low = isWide ? anchor.minX : anchor.minY
         let high = isWide ? anchor.maxX : anchor.maxY
 
-        let share = (high - low) / length
         let side = side ?? (start + length - high >= low - start - 1 ? .trailing : .leading)
         // Measured to the split itself, or the gap would shave a little off every time.
-        let settledShare = (low - start <= gap + 12 ? high + gap / 2 - start : start + length - low + gap / 2) / length
+        let reach = low - start <= gap + 12 ? high - start : start + length - low
+        let settledShare = reach / (length - gap)
         let isSettled = isSettled(anchor, in: area, isWide: isWide, gap: gap) && (0.2...0.8).contains(settledShare)
-        let fraction = isSettled ? settledShare : cleanSplit(share)
-
-        let anchorLength = (length * fraction).rounded()
-        let near = { (size: CGFloat) in strip(area, from: 0, length: size, isWide: isWide) }
-        let far = { (size: CGFloat) in strip(area, from: length - size, length: size, isWide: isWide) }
-        let rects = side == .trailing ? (near(anchorLength), far(length - anchorLength)) : (far(anchorLength), near(length - anchorLength))
-        return Pair(anchor: inset(rects.0, in: area, gap: gap), partner: inset(rects.1, in: area, gap: gap), side: side)
+        return (isSettled ? settledShare : cleanSplit((high - low) / length), side)
     }
-
-    /// Every window at once: yours first and biggest, the rest sharing what's left.
-    static func tiles(count: Int, area: CGRect, gap: CGFloat = 0) -> [CGRect] {
-        guard count > 0 else { return [] }
-        let isWide = area.width >= area.height
-        let rects: [CGRect]
-        switch count {
-        case 1:
-            rects = [area]
-        case 2, 3:
-            let length = isWide ? area.width : area.height
-            let half = (length / 2).rounded()
-            let rest = strip(area, from: half, length: length - half, isWide: isWide)
-            rects = [strip(area, from: 0, length: half, isWide: isWide)] + split(rest, into: count - 1, isWide: !isWide)
-        default:
-            let rows = isWide ? 2 : Int((Double(count) / 2).rounded(.up))
-            // Earlier rows take fewer windows, so yours never ends up smaller.
-            let base = count / rows, extra = count % rows
-            rects = split(area, into: rows, isWide: false).enumerated().flatMap { index, row in
-                split(row, into: base + (index >= rows - extra ? 1 : 0), isWide: true)
-            }
-        }
-        return rects.map { inset($0, in: area, gap: gap) }
-    }
-
-    /// After a move: a window that wouldn't get as small as asked keeps its
-    /// size, and the other makes room, so they never overlap.
-    static func makingRoom(_ pair: Pair, partnerSize: CGSize, area: CGRect, gap: CGFloat = 0) -> Pair? {
-        let isWide = area.width >= area.height
-        let over = isWide ? partnerSize.width - pair.partner.width : partnerSize.height - pair.partner.height
-        guard over > 1 else { return nil }
-        let room = isWide ? pair.anchor.width : pair.anchor.height
-        guard room - over > (isWide ? area.width : area.height) * 0.2 else { return nil }
-        var anchor = pair.anchor, partner = pair.partner
-        if isWide {
-            anchor.size.width -= over
-            partner.size.width += over
-            if pair.side == .trailing { partner.origin.x -= over } else { anchor.origin.x += over }
-        } else {
-            anchor.size.height -= over
-            partner.size.height += over
-            if pair.side == .trailing { partner.origin.y -= over } else { anchor.origin.y += over }
-        }
-        return Pair(anchor: anchor, partner: partner, side: pair.side)
-    }
-
-    // MARK: - Pieces
 
     private static func cleanSplit(_ share: CGFloat) -> CGFloat {
         guard (0.28...0.72).contains(share) else { return 0.5 }
@@ -102,25 +170,58 @@ enum SnapLayout {
         return touches && spans
     }
 
-    private static func strip(_ area: CGRect, from offset: CGFloat, length: CGFloat, isWide: Bool) -> CGRect {
-        isWide
-            ? CGRect(x: area.minX + offset, y: area.minY, width: length, height: area.height)
-            : CGRect(x: area.minX, y: area.minY + offset, width: area.width, height: length)
-    }
+    // MARK: - Resizing together
 
-    private static func split(_ area: CGRect, into count: Int, isWide: Bool) -> [CGRect] {
-        let length = isWide ? area.width : area.height
-        let edges = (0...max(count, 1)).map { (length * CGFloat($0) / CGFloat(max(count, 1))).rounded() }
-        return zip(edges, edges.dropFirst()).map { strip(area, from: $0, length: $1 - $0, isWide: isWide) }
-    }
+    /// One window was resized by hand. Everything along the edge that moved
+    /// comes with it: windows across the edge make room or fill in, and windows
+    /// lined up on the same side stay lined up. Returns where every window that
+    /// has to change should be, the resized one too if it went further than the
+    /// others can give.
+    static func following(_ id: CGWindowID, to new: CGRect, in frames: [CGWindowID: CGRect], gap: CGFloat, limits: [CGWindowID: Limits] = [:]) -> [CGWindowID: CGRect] {
+        guard let old = frames[id] else { return [:] }
+        var result = frames
+        result[id] = new
+        for isWide in [true, false] {
+            for isFar in [true, false] {
+                let span = { (rect: CGRect) in isWide ? (near: rect.minX, far: rect.maxX) : (near: rect.minY, far: rect.maxY) }
+                let was = isFar ? span(old).far : span(old).near
+                let now = isFar ? span(new).far : span(new).near
+                guard abs(now - was) > 1 else { continue }
+                let slack = gap / 2 + 4
+                // Across the gap, facing the edge that moved.
+                let facing = frames.filter { $0.key != id && abs((isFar ? span($0.value).near - gap : span($0.value).far + gap) - was) <= slack }
+                guard !facing.isEmpty else { continue }
+                let aligned = frames.filter { $0.key == id || abs((isFar ? span($0.value).far : span($0.value).near) - was) <= slack }
 
-    /// A full gap at the screen's edges, half at each shared one.
-    private static func inset(_ rect: CGRect, in area: CGRect, gap: CGFloat) -> CGRect {
-        guard gap > 0 else { return rect }
-        let left = abs(rect.minX - area.minX) < 1 ? gap : gap / 2
-        let right = abs(rect.maxX - area.maxX) < 1 ? gap : gap / 2
-        let top = abs(rect.minY - area.minY) < 1 ? gap : gap / 2
-        let bottom = abs(rect.maxY - area.maxY) < 1 ? gap : gap / 2
-        return CGRect(x: rect.minX + left, y: rect.minY + top, width: rect.width - left - right, height: rect.height - top - bottom)
+                let least = { (id: CGWindowID) in
+                    let limit = limits[id]?.min ?? .zero
+                    return Swift.max(isWide ? limit.width : limit.height, 160)
+                }
+                // As far as the edge can go before someone's too small.
+                var edge = now
+                for (id, frame) in facing {
+                    edge = isFar ? Swift.min(edge, span(frame).far - least(id) - gap) : Swift.max(edge, span(frame).near + least(id) + gap)
+                }
+                for (id, frame) in aligned {
+                    edge = isFar ? Swift.max(edge, span(frame).near + least(id)) : Swift.min(edge, span(frame).far - least(id))
+                }
+                for id in facing.keys { result[id]?.set(isFar ? .near : .far, isWide: isWide, to: isFar ? edge + gap : edge - gap) }
+                for id in aligned.keys { result[id]?.set(isFar ? .far : .near, isWide: isWide, to: edge) }
+            }
+        }
+        return result.filter { $0.key == id ? $0.value != new : $0.value != frames[$0.key] }
+    }
+}
+
+private extension CGRect {
+    enum Edge { case near, far }
+
+    mutating func set(_ edge: Edge, isWide: Bool, to value: CGFloat) {
+        switch (edge, isWide) {
+        case (.near, true): self = CGRect(x: value, y: minY, width: maxX - value, height: height)
+        case (.far, true): size.width = value - minX
+        case (.near, false): self = CGRect(x: minX, y: value, width: width, height: maxY - value)
+        case (.far, false): size.height = value - minY
+        }
     }
 }

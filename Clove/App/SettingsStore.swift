@@ -48,6 +48,15 @@ final class SettingsStore {
         didSet { save(snapHotKey, forKey: Keys.snapHotKey) }
     }
 
+    /// Dragging the edge of a snapped window resizes the ones beside it.
+    var snapLinksWindows: Bool {
+        didSet { defaults.set(snapLinksWindows, forKey: Keys.snapLinksWindows) }
+    }
+
+    var windowArrangements: [SavedArrangement] {
+        didSet { defaults.set(try? JSONEncoder().encode(windowArrangements), forKey: Keys.windowArrangements) }
+    }
+
     /// How often each launcher result was picked, so favourites rise.
     var launcherPicks: [String: Int] {
         didSet { defaults.set(launcherPicks, forKey: Keys.launcherPicks) }
@@ -320,6 +329,8 @@ final class SettingsStore {
         hotKey = Self.loadHotKey(Keys.hotKey, from: defaults, fallback: .default)
         searchHotKey = Self.loadHotKey(Keys.searchHotKey, from: defaults, fallback: .defaultSearch)
         snapHotKey = Self.loadHotKey(Keys.snapHotKey, from: defaults, fallback: .defaultSnap)
+        snapLinksWindows = defaults.object(forKey: Keys.snapLinksWindows) as? Bool ?? true
+        windowArrangements = defaults.data(forKey: Keys.windowArrangements).flatMap { try? JSONDecoder().decode([SavedArrangement].self, from: $0) } ?? []
         launcherPicks = defaults.dictionary(forKey: Keys.launcherPicks) as? [String: Int] ?? [:]
         installTargets = Self.loadInstallTargets(from: defaults)
     }
@@ -396,6 +407,8 @@ final class SettingsStore {
         static let hotKey = "hotKey"
         static let searchHotKey = "searchHotKey"
         static let snapHotKey = "snapHotKey"
+        static let snapLinksWindows = "snapLinksWindows"
+        static let windowArrangements = "windowArrangements"
         static let launcherPicks = "launcherPicks"
         static let menuBarIcon = "menuBarIcon"
         static let pinnedPanelFrame = "pinnedPanelFrame"

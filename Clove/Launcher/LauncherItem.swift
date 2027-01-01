@@ -6,6 +6,9 @@ enum LauncherCommand: String, CaseIterable, Sendable {
     case toggleIcons
     case snapNext
     case arrangeWindows
+    case stackWindows, columnWindows, gridWindows
+    case fillScreen, centreWindow, leftHalf, rightHalf, nextDisplay
+    case saveWindows
     case putWindowsBack
     case newSkill
     case settings
@@ -18,6 +21,15 @@ enum LauncherCommand: String, CaseIterable, Sendable {
         case .toggleIcons: "menubar.rectangle"
         case .snapNext: "rectangle.split.2x1"
         case .arrangeWindows: "rectangle.3.group"
+        case .stackWindows: "rectangle.leadinghalf.inset.filled"
+        case .columnWindows: "rectangle.split.3x1"
+        case .gridWindows: "rectangle.split.2x2"
+        case .fillScreen: "rectangle.inset.filled"
+        case .centreWindow: "rectangle.center.inset.filled"
+        case .leftHalf: "rectangle.lefthalf.filled"
+        case .rightHalf: "rectangle.righthalf.filled"
+        case .nextDisplay: "display.2"
+        case .saveWindows: "square.and.arrow.down"
         case .putWindowsBack: "arrow.uturn.backward"
         case .newSkill: "doc.badge.plus"
         case .settings: "gearshape"
@@ -32,6 +44,14 @@ enum LauncherCommand: String, CaseIterable, Sendable {
         case .toggleIcons: ["menu bar", "bartender"]
         case .snapNext: ["split", "half", "side", "tile"]
         case .arrangeWindows: ["tile", "grid", "all"]
+        case .stackWindows: ["layout", "tile", "stack"]
+        case .columnWindows: ["layout", "tile", "thirds"]
+        case .gridWindows: ["layout", "tile", "quarters", "2x2", "corners"]
+        case .fillScreen: ["maximize", "full", "window"]
+        case .centreWindow: ["center", "middle"]
+        case .leftHalf, .rightHalf: ["window", "snap", "side"]
+        case .nextDisplay: ["monitor", "screen", "move"]
+        case .saveWindows: ["arrangement", "layout", "workspace"]
         case .putWindowsBack: ["undo", "restore"]
         case .newSkill: ["create", "write"]
         case .settings: ["preferences", "options"]
@@ -46,6 +66,15 @@ enum LauncherCommand: String, CaseIterable, Sendable {
         case .toggleIcons: iconsAreHidden ? "Show Hidden Icons" : "Hide Menu Bar Icons"
         case .snapNext: "Snap Next Window Beside"
         case .arrangeWindows: "Arrange All Windows"
+        case .stackWindows: "One Big Window, Two Stacked"
+        case .columnWindows: "Windows in Three Columns"
+        case .gridWindows: "Windows in a Grid"
+        case .fillScreen: "Fill Screen with Window"
+        case .centreWindow: "Center Window"
+        case .leftHalf: "Left Half"
+        case .rightHalf: "Right Half"
+        case .nextDisplay: "Send Window to Next Display"
+        case .saveWindows: "Save Window Arrangement"
         case .putWindowsBack: "Put Windows Back"
         case .newSkill: "New Skill"
         case .settings: "Settings"
@@ -62,6 +91,7 @@ struct LauncherItem: Identifiable, Sendable {
         /// Runs in place, without opening anything.
         case care(CareShortcut)
         case command(LauncherCommand)
+        case arrangement(SavedArrangement)
         case group(String)
         case skill(Skill)
     }
@@ -78,7 +108,7 @@ struct LauncherItem: Identifiable, Sendable {
     var isInsertable: Bool {
         switch action {
         case .group, .skill: true
-        case .page, .care, .command: false
+        case .page, .care, .command, .arrangement: false
         }
     }
 }

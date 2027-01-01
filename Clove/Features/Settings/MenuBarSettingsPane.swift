@@ -42,12 +42,12 @@ struct MenuBarSettingsPane: View {
                 )
                 if settings.menuBarHidesIcons {
                     MenuBarBoardView()
-                    if let problem = status.problem {
+                    if let problem = status.problem, problem != .iconsBetween || AccessibilityAccess.isGranted == false {
                         SettingsRow(title: problem.title, note: problem.advice, symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow) { EmptyView() }
                     }
                 }
             } header: {
-                SettingsHeader(title: "Your Icons", info: "Click the arrow, or any empty part of the menu bar, to see tucked icons. They tuck away again on their own. Turn this off or quit Clove and every icon comes back.")
+                SettingsHeader(title: "Your Icons", info: "Everything left of the arrow tucks away. Click an icon to send it across. Click the arrow, or any empty part of the menu bar, to see tucked icons. They tuck away again on their own. Turn this off or quit Clove and every icon comes back.")
             }
 
             if LiveActivities.areInMenuBar {
@@ -179,9 +179,15 @@ private struct MenuBarIconTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                Image(nsImage: NSRunningApplication(processIdentifier: icon.pid)?.icon ?? NSImage())
-                    .resizable()
-                    .frame(width: 28, height: 28)
+                if let symbol = icon.symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 17, weight: .medium))
+                        .frame(width: 28, height: 28)
+                } else {
+                    Image(nsImage: NSRunningApplication(processIdentifier: icon.pid)?.icon ?? NSImage())
+                        .resizable()
+                        .frame(width: 28, height: 28)
+                }
                 Text(icon.name)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)

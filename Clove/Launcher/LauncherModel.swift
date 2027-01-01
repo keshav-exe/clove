@@ -20,6 +20,7 @@ final class LauncherModel {
     @ObservationIgnored var onClose: () -> Void = {}
     @ObservationIgnored var onPage: (SidebarItem) -> Void = { _ in }
     @ObservationIgnored var onCommand: (LauncherCommand) -> Void = { _ in }
+    @ObservationIgnored var onArrangement: (SavedArrangement) -> Void = { _ in }
     @ObservationIgnored var onInsert: (String) -> Void = { _ in }
     @ObservationIgnored var iconsAreHidden: () -> Bool? = { nil }
 
@@ -87,6 +88,9 @@ final class LauncherModel {
         case .command(let command):
             onClose()
             onCommand(command)
+        case .arrangement(let arrangement):
+            onClose()
+            onArrangement(arrangement)
         case .group(let name):
             insert(model.skills(inGroup: name), copying: copying)
         case .skill(let skill):
@@ -198,6 +202,9 @@ final class LauncherModel {
             guard count > 0 else { return nil }
             return LauncherItem(id: "group:\(name)", title: name, detail: "\(count) skill\(count == 1 ? "" : "s")", symbol: "folder", keywords: ["group"], action: .group(name))
         }
-        return pages + care + commands + groups
+        let arrangements = model.settings.windowArrangements.map {
+            LauncherItem(id: "windows:\($0.id)", title: $0.name, symbol: "macwindow.on.rectangle", keywords: ["windows", "arrangement", "layout", "workspace"] + $0.apps, action: .arrangement($0))
+        }
+        return pages + care + commands + arrangements + groups
     }
 }
