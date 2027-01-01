@@ -6,6 +6,9 @@ struct PrivacyPromise: Identifiable, Hashable {
     let title: String
     let detail: String
 
+    /// Everything Clove ever talks to.
+    static let connections = "Discover only talks to skills.sh and GitHub while you browse or install. If you turn on plan limits, Clove asks Anthropic, OpenAI and Cursor how much you've used. Nothing else leaves your Mac."
+
     static let all: [PrivacyPromise] = [
         PrivacyPromise(
             symbolName: "lock.shield",
@@ -25,7 +28,7 @@ struct PrivacyPromise: Identifiable, Hashable {
         PrivacyPromise(
             symbolName: "wifi.slash",
             title: "No analytics",
-            detail: "Discover only talks to skills.sh and GitHub while you browse or install. If you turn on plan limits, Clove asks Anthropic, OpenAI and Cursor how much you've used. Nothing else leaves your Mac."
+            detail: connections
         ),
     ]
 }

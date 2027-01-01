@@ -15,9 +15,11 @@ struct CleanupMoreCard: View {
         Card(title: "Also left behind") {
             HStack(spacing: Metrics.spacingM) {
                 if let result = cleanup.historyResult {
+                    RowSymbol("clock.arrow.circlepath")
                     RowLabel(title: "Agent history", detail: "Moved \(result.count.formatted()) sessions, \(Self.bytes(result.bytes)), to the Trash.")
                     Button("Undo", action: undo)
                 } else {
+                    RowSymbol("clock.arrow.circlepath")
                     RowLabel(title: "Agent history", detail: summary(all: all, old: old, oldBytes: oldBytes), wraps: true)
                     if cleanup.isClearingHistory { Loader() }
                     if !old.isEmpty {
@@ -29,6 +31,7 @@ struct CleanupMoreCard: View {
             .cardRow()
 
             HStack(spacing: Metrics.spacingM) {
+                RowSymbol("arrow.triangle.branch")
                 RowLabel(title: "Worktrees", detail: worktreeSummary, wraps: true)
                 Button("Review") { model.show(.worktrees) }
             }
@@ -53,16 +56,16 @@ struct CleanupMoreCard: View {
         let store = model.worktrees
         guard store.repositories.value != nil else { return "Looking through your projects…" }
         let safe = store.safe
-        if store.linked.isEmpty { return "No extra copies of your projects." }
-        if safe.isEmpty { return "\(store.linked.count) extra copies of your projects, all with work in them." }
-        return "\(safe.count) of \(store.linked.count) extra project copies can go, \(Self.bytes(Int(safe.reduce(0) { $0 + $1.bytes })))."
+        if store.linked.isEmpty { return "None" }
+        if safe.isEmpty { return "\(store.linked.count), all with work in them" }
+        return "\(safe.count) of \(store.linked.count) can go · \(Self.bytes(Int(safe.reduce(0) { $0 + $1.bytes })))"
     }
 
     private func summary(all: [TranscriptFile], old: [TranscriptFile], oldBytes: Int) -> String {
         let total = all.reduce(0) { $0 + $1.size }
-        let base = "Claude Code, Codex, and Cursor keep \(Self.bytes(total)) of session history on this Mac."
-        guard !old.isEmpty else { return base + " None of it is older than \(cleanup.window.phrase)." }
-        return base + " \(Self.bytes(oldBytes)) of it is from sessions older than \(cleanup.window.phrase)."
+        let base = Self.bytes(total)
+        guard !old.isEmpty else { return base + ", none older than \(cleanup.window.phrase)" }
+        return base + ", \(Self.bytes(oldBytes)) older than \(cleanup.window.phrase)"
     }
 
     private static func bytes(_ count: Int) -> String {

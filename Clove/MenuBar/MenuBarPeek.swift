@@ -1,81 +1,34 @@
 import AppKit
 
-/// What shows the hidden icons for a moment, besides the arrow.
-enum MenuBarReveal: String, CaseIterable, Identifiable, Sendable {
-    case hover
-    case click
-    case arrow
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .hover: "Pointing at the empty menu bar"
-        case .click: "Clicking the empty menu bar"
-        case .arrow: "Only the arrow"
-        }
-    }
-}
-
-/// Watches the empty stretch of the menu bar left of the arrow, where the
-/// hidden icons would be. It only listens while icons are hidden.
+/// Listens for a click on the empty stretch of the menu bar left of the arrow,
+/// where the hidden icons would be. Only while there are icons hidden.
 @MainActor
 final class MenuBarPeek {
     var onReveal: () -> Void = {}
 
     private var zones: [CGRect] = []
     private var monitors: [Any] = []
-    private var dwell: Task<Void, Never>?
 
-    func start(_ reveal: MenuBarReveal, zones: [CGRect]) {
+    func start(zones: [CGRect]) {
         stop()
-        guard reveal != .arrow, !zones.isEmpty else { return }
+        guard !zones.isEmpty else { return }
         self.zones = zones
-        let events: NSEvent.EventTypeMask = reveal == .hover ? [.mouseMoved, .leftMouseDown] : .leftMouseDown
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] event in
-            let isClick = event.type == .leftMouseDown
-            MainActor.assumeIsolated { self?.handle(isClick: isClick) }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleClick() }
         }) {
             monitors.append(global)
-        }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
-            let isClick = event.type == .leftMouseDown
-            MainActor.assumeIsolated { self?.handle(isClick: isClick) }
-            return event
-        }) {
-            monitors.append(local)
         }
     }
 
     func stop() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
-        dwell?.cancel()
-        dwell = nil
     }
 
-    private var isInZone: Bool {
+    private func handleClick() {
         let pointer = NSEvent.mouseLocation
-        return zones.contains { $0.contains(pointer) }
-    }
-
-    private func handle(isClick: Bool) {
-        guard isInZone, NSMenu.menuBarVisible() else {
-            dwell?.cancel()
-            dwell = nil
-            return
-        }
-        if isClick {
-            onReveal()
-        } else if dwell == nil, NSEvent.pressedMouseButtons == 0 {
-            // A pointer only passing through shouldn't open anything.
-            dwell = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(180))
-                guard let self, !Task.isCancelled else { return }
-                dwell = nil
-                if isInZone { onReveal() }
-            }
-        }
+        guard zones.contains(where: { $0.contains(pointer) }), NSMenu.menuBarVisible() else { return }
+        onReveal()
     }
 
     // MARK: - Menus in use

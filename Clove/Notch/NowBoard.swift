@@ -259,24 +259,35 @@ private struct AgentRow: View {
                     .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(session.state == .interrupted ? Palette.Vivid.yellow : Palette.mint)
-                        .frame(width: 6, height: 6)
-                    Text(status)
-                }
-                .prose(11, .medium)
-                .foregroundStyle(.secondary)
-                .fixedSize()
+                mark
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 18)
             }
             .lineLimit(1)
             .monospacedDigit()
             .frame(height: 34)
         }
         .buttonStyle(NowButtonStyle())
-        .help("Open \(session.title ?? session.project) in \(session.host?.name ?? session.agent.title)\n\(detail)")
+        .help("\(status) · \(detail)")
         .accessibilityLabel([session.agent.title, session.title, detail, status].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint("Opens the conversation in \(session.host?.name ?? "its app")")
+    }
+
+    /// Where it stands, as one shape. The tooltip and VoiceOver have the word.
+    @ViewBuilder
+    private var mark: some View {
+        switch session.state {
+        case .working where session.awaitsBackground:
+            Image(systemName: "hourglass").foregroundStyle(.secondary)
+        case .working:
+            Circle().fill(Palette.mint).frame(width: 7, height: 7)
+        case .finished where session.asksQuestion:
+            Image(systemName: "questionmark.bubble.fill").foregroundStyle(Palette.Vivid.blue)
+        case .finished:
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.mint)
+        case .interrupted:
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.Vivid.yellow)
+        }
     }
 
     private var status: String {
@@ -414,9 +425,10 @@ private struct AppPortRow: View {
                     .buttonStyle(NotchPillButtonStyle(isProminent: false))
                     .help("Turn off AirPlay Receiver in System Settings to free :5000 and :7000")
                 }
-                Button("Hide") {
+                Button("Hide", systemImage: "eye.slash") {
                     withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { model.settings.hidePorts(of: group.owner) }
                 }
+                .labelStyle(.iconOnly)
                 .buttonStyle(NotchPillButtonStyle(isProminent: false))
                 .help("Stop listing \(group.owner.name)'s ports here. Settings brings them back.")
             }
@@ -535,16 +547,19 @@ private struct ServerRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 6)
-            Button("Stop") { model.running.stop(server) }
+            Button("Stop", systemImage: "stop.fill") { model.running.stop(server) }
+                .labelStyle(.iconOnly)
+                .help("Stop \(server.name)")
                 .buttonStyle(NotchPillButtonStyle(isProminent: false))
                 .opacity(isHovered && !stopping ? 1 : 0)
                 .disabled(!isHovered || stopping)
                 .accessibilityLabel("Stop \(server.name)")
             if let url = server.localURL {
-                Button("Open") {
+                Button("Open", systemImage: "arrow.up.right") {
                     closePanel()
                     NSWorkspace.shared.open(url)
                 }
+                .labelStyle(.iconOnly)
                 .buttonStyle(NotchPillButtonStyle(isProminent: true))
                 .help("Open \(url.absoluteString)")
                 .accessibilityLabel("Open \(server.name) at \(url.absoluteString)")

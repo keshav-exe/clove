@@ -142,28 +142,34 @@ struct StoragePanel: View {
                     .help("Measure the disk again")
             }
             StorageBreakdown(store: store, height: 18, pick: openKind)
-            IslandHairline()
-            HStack {
-                Text(store.advice.shortText)
-                    .prose(12)
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(1)
-                Spacer()
-                switch store.advice {
-                case .clean(let clean, _):
-                    Button(clean.verb) { openClear(clean) }.disabled(store.isBusy)
-                case .needsAccess:
-                    Button("Allow…", action: StorageStore.openFullDiskAccessSettings)
-                case .busy:
-                    Loader()
-                case .unmeasured, .nothing:
-                    EmptyView()
-                }
+            if store.advice != .nothing {
+                IslandHairline()
+                advice
             }
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .islandPadding()
+    }
+
+    private var advice: some View {
+        HStack {
+            Text(store.advice.shortText)
+                .prose(12)
+                .monospacedDigit()
+                .foregroundStyle(Palette.inkSecondary)
+                .lineLimit(1)
+            Spacer()
+            switch store.advice {
+            case .clean(let clean, _):
+                Button(clean.verb) { openClear(clean) }.disabled(store.isBusy)
+            case .needsAccess:
+                Button("Allow…", action: StorageStore.openFullDiskAccessSettings)
+            case .busy:
+                Loader()
+            case .unmeasured, .nothing:
+                EmptyView()
+            }
+        }
     }
 }

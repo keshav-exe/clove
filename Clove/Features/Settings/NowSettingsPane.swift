@@ -19,53 +19,45 @@ struct NowSettingsPane: View {
                 .padding(.vertical, 4)
                 ReorderableRows(items: orderBinding) { section in
                     Toggle(isOn: settings.sectionBinding(section)) {
-                        SettingsLabel(title: section.title, subtitle: section.detail, symbol: section.symbol, tint: section.tint)
+                        SettingsLabel(title: section.title, hint: section.detail, symbol: section.symbol, tint: section.tint)
                     }
                     .toggleStyle(.switch)
                     .controlSize(.small)
                 }
             } header: {
-                Text("Sections")
-            } footer: {
-                Text("Drag to reorder. Empty sections stay hidden. You can also right-click a section in the notch to move or hide it.")
-                    .settingsFooter()
+                SettingsHeader(title: "Sections", info: "A section with nothing in it stays hidden. You can also right-click one in the notch to move or hide it.")
             }
 
             if settings.boardSections.contains(.shortcuts) {
                 Section {
                     ReorderableRows(items: shortcutOrder) { shortcut in
                         Toggle(isOn: settings.shortcutBinding(shortcut)) {
-                            SettingsLabel(title: shortcut.title, subtitle: shortcut.detail, symbol: shortcut.symbol, tint: shortcutTint(shortcut))
+                            SettingsLabel(title: shortcut.title, hint: shortcut.detail, symbol: shortcut.symbol, tint: shortcutTint(shortcut))
                         }
                         .toggleStyle(.switch)
                         .controlSize(.small)
                     }
                 } header: {
                     Text("Shortcuts")
-                } footer: {
-                    Text(settings.boardShortcuts.count > CareShortcut.suggestedLimit
-                         ? "\(settings.boardShortcuts.count) shortcuts use multiple rows in the notch. \(CareShortcut.suggestedLimit) fit on one."
-                         : "Pick up to \(CareShortcut.suggestedLimit) to keep them on one line. Drag to reorder. Anything that clears asks for a second tap.")
-                        .settingsFooter()
                 }
             }
 
             Section {
                 SettingsToggle(
                     title: "Dev servers",
-                    subtitle: "Node, Vite, Rails, Postgres and anything your agents start",
+                    hint: "Node, Vite, Rails, Postgres and anything your agents start",
                     symbol: "globe", tint: Palette.Vivid.green,
                     isOn: $settings.nowShowsDevServers
                 )
                 SettingsToggle(
                     title: "Ports apps keep open",
-                    subtitle: "Like Raycast, Figma and Docker",
+                    hint: "Like Raycast, Figma and Docker",
                     symbol: "app.connected.to.app.below.fill", tint: Palette.Vivid.blue,
                     isOn: $settings.nowShowsAppPorts
                 )
                 SettingsToggle(
                     title: "Ports macOS keeps open",
-                    subtitle: "Like AirPlay Receiver and Continuity",
+                    hint: "Like AirPlay Receiver and Continuity",
                     symbol: "apple.logo", tint: Color(white: 0.45),
                     isOn: $settings.nowShowsSystemPorts
                 )
@@ -73,16 +65,14 @@ struct NowSettingsPane: View {
                     HiddenOwnerRow(key: key)
                 }
             } header: {
-                Text("Ports")
-            } footer: {
-                Text("Activity always lists every port. To hide an app's ports here, hover one in the notch and click Hide.")
-                    .settingsFooter()
+                SettingsHeader(title: "Ports", info: "Activity always lists every port. To hide one app's ports, hover it in the notch and click Hide.")
             }
 
             Section {
                 SettingsToggle(
                     title: "Plan limits",
-                    subtitle: "How much of your Claude, Codex and Cursor plans you've used, and when it resets",
+                    hint: "How much of your Claude, Codex and Cursor plans you've used, and when it resets",
+                    note: "Uses the sign-ins your agents already saved",
                     symbol: "gauge.with.dots.needle.67percent", tint: Palette.Vivid.blue,
                     isOn: $settings.showsUsageLimits
                 )
@@ -92,10 +82,7 @@ struct NowSettingsPane: View {
                     }
                 }
             } header: {
-                Text("Plan Limits")
-            } footer: {
-                Text("Only Anthropic, OpenAI and Cursor know how much you've used, so Clove asks them with the sign-ins your agents already saved. You never type a password. Clove keeps those sign-ins in memory, sends each one only to the company it came from, and never changes them.")
-                    .settingsFooter()
+                SettingsHeader(title: "Plan Limits", info: "Only Anthropic, OpenAI and Cursor know how much you've used, so Clove asks them with the sign-ins your agents already saved. Clove keeps those in memory, sends each one only to the company it came from, and never changes them.")
             }
         }
         .task(id: model.settings.showsUsageLimits) {
@@ -149,12 +136,11 @@ private struct HiddenOwnerRow: View {
                 } else {
                     SettingsIcon(symbol: "gearshape.fill", tint: Color(white: 0.45))
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(key.hasSuffix(".app") ? RunningScanner.appName(key) : key)
-                    Text("Ports hidden from Now")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(key.hasSuffix(".app") ? RunningScanner.appName(key) : key)
+                Image(systemName: "eye.slash")
+                    .foregroundStyle(.secondary)
+                    .help("Hidden from Now")
+                    .accessibilityLabel("Hidden from Now")
             }
         }
     }
@@ -185,14 +171,5 @@ private struct LimitStatusRow: View {
                 Text([agent.title, state?.limits?.plan].compactMap(\.self).joined(separator: " "))
             }
         }
-    }
-}
-
-extension Text {
-    /// Footers in grouped forms: small, quiet, wrapping.
-    func settingsFooter() -> some View {
-        font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -20,7 +20,7 @@ struct AppsPage: View {
         let apps = sorted(filtered(all))
 
         ListPage(selection: $care.appSelection, order: apps.map(\.id)) {
-            PageHeader(title: "Apps", summary: "Pick an app to see what it leaves behind, or to remove it with everything it made.")
+            PageHeader(title: "Apps")
             if !all.isEmpty {
                 StatStrip(stats: stats(all))
                 Card(title: query.isEmpty ? "All apps" : "Results", note: apps.count.formatted()) {
@@ -195,7 +195,7 @@ private struct SlimCard: View {
             HStack(spacing: Metrics.spacingM) {
                 RowLabel(
                     title: candidate.intelBytes > 0 ? "Intel code, \(StorageFormat.gb(candidate.intelBytes))" : "Intel code",
-                    detail: candidate.skipReason.map { "Can't slim: \($0.lowercased())." } ?? "Code for Intel Macs that this Mac never runs.",
+                    detail: candidate.skipReason.map { "Can't slim: \($0.lowercased())." } ?? "Never runs on this Mac.",
                     wraps: true
                 )
                 if care.slimming == candidate.id {

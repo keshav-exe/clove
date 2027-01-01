@@ -15,7 +15,7 @@ struct WorktreeDetail: View {
             } else {
                 CalmEmptyState(
                     title: "Pick a worktree",
-                    message: "You'll see what's in it, who's using it, and whether it's safe to remove."
+                    message: "See what's in it, and if it's safe to remove."
                 ) {
                     WorktreesArt()
                 }

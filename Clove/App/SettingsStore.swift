@@ -43,6 +43,11 @@ final class SettingsStore {
         didSet { save(searchHotKey, forKey: Keys.searchHotKey) }
     }
 
+    /// Snaps another window beside the one you're in. Nil turns it off.
+    var snapHotKey: KeyChord? {
+        didSet { save(snapHotKey, forKey: Keys.snapHotKey) }
+    }
+
     /// How often each launcher result was picked, so favourites rise.
     var launcherPicks: [String: Int] {
         didSet { defaults.set(launcherPicks, forKey: Keys.launcherPicks) }
@@ -83,20 +88,6 @@ final class SettingsStore {
     /// An arrow in the menu bar that hides the icons left of its divider.
     var menuBarHidesIcons: Bool {
         didSet { defaults.set(menuBarHidesIcons, forKey: Keys.menuBarHidesIcons) }
-    }
-
-    /// The arrow was last left with its icons hidden, so launching hides them again.
-    var menuBarCollapsed: Bool {
-        didSet { defaults.set(menuBarCollapsed, forKey: Keys.menuBarCollapsed) }
-    }
-
-    /// What brings the hidden icons back for a moment, besides the arrow.
-    var menuBarReveal: MenuBarReveal {
-        didSet { defaults.set(menuBarReveal.rawValue, forKey: Keys.menuBarReveal) }
-    }
-
-    var menuBarAutoHide: MenuBarAutoHide {
-        didSet { defaults.set(menuBarAutoHide.rawValue, forKey: Keys.menuBarAutoHide) }
     }
 
     /// Clove tools with their own menu bar icon, left to right.
@@ -255,6 +246,7 @@ final class SettingsStore {
     /// False when the system refused the shortcut, usually because another app owns it.
     var hotKeyIsRegistered = true
     var searchHotKeyIsRegistered = true
+    var snapHotKeyIsRegistered = true
 
     private let defaults: UserDefaults
 
@@ -286,10 +278,7 @@ final class SettingsStore {
         accessMode = defaults.string(forKey: Keys.accessMode).flatMap(AccessMode.init(rawValue:)) ?? .notch
         menuBarStat = defaults.string(forKey: Keys.menuBarStat).flatMap(MenuBarStat.init(rawValue:)) ?? .none
         menuBarIcon = defaults.flag(Keys.menuBarIcon, default: true)
-        menuBarReveal = defaults.string(forKey: Keys.menuBarReveal).flatMap(MenuBarReveal.init(rawValue:)) ?? .hover
         menuBarHidesIcons = defaults.flag(Keys.menuBarHidesIcons, default: false)
-        menuBarCollapsed = defaults.flag(Keys.menuBarCollapsed, default: false)
-        menuBarAutoHide = MenuBarAutoHide(rawValue: defaults.integer(forKey: Keys.menuBarAutoHide)) ?? .never
         menuBarShortcuts = (defaults.stringArray(forKey: Keys.menuBarShortcuts) ?? []).compactMap(MenuBarShortcut.init(rawValue:))
         notchGlass = defaults.flag(Keys.notchGlass, default: true)
         notchGlassFollowsSystem = defaults.flag(Keys.notchGlassFollowsSystem, default: true)
@@ -330,6 +319,7 @@ final class SettingsStore {
         lastSeenWhatsNewVersion = defaults.string(forKey: Keys.lastSeenWhatsNewVersion)
         hotKey = Self.loadHotKey(Keys.hotKey, from: defaults, fallback: .default)
         searchHotKey = Self.loadHotKey(Keys.searchHotKey, from: defaults, fallback: .defaultSearch)
+        snapHotKey = Self.loadHotKey(Keys.snapHotKey, from: defaults, fallback: .defaultSnap)
         launcherPicks = defaults.dictionary(forKey: Keys.launcherPicks) as? [String: Int] ?? [:]
         installTargets = Self.loadInstallTargets(from: defaults)
     }
@@ -405,9 +395,9 @@ final class SettingsStore {
         static let hotKeyEnabled = "hotKeyEnabled"
         static let hotKey = "hotKey"
         static let searchHotKey = "searchHotKey"
+        static let snapHotKey = "snapHotKey"
         static let launcherPicks = "launcherPicks"
         static let menuBarIcon = "menuBarIcon"
-        static let menuBarReveal = "menuBarReveal"
         static let pinnedPanelFrame = "pinnedPanelFrame"
         static let savedGroupNames = "savedGroupNames"
         static let pinnedGroups = "pinnedGroups"
@@ -417,8 +407,6 @@ final class SettingsStore {
         static let accessMode = "accessMode"
         static let menuBarStat = "menuBarStat"
         static let menuBarHidesIcons = "menuBarHidesIcons"
-        static let menuBarCollapsed = "menuBarCollapsed"
-        static let menuBarAutoHide = "menuBarAutoHide"
         static let menuBarShortcuts = "menuBarShortcuts"
         static let offeredNowBlock = "offeredNowBlock"
         static let notchGlass = "notchGlass"

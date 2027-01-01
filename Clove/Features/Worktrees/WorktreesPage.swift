@@ -15,7 +15,7 @@ struct WorktreesPage: View {
         ListPage(selection: $store.selection, order: (safe + attention).map(\.id)) {
             PageHeader(
                 title: "Worktrees",
-                summary: "A worktree is an extra copy of a project, usually made by an agent so it can work without touching yours."
+                info: "A worktree is an extra copy of a project, usually made by an agent so it can work without touching yours."
             )
 
             if let result = store.lastResult {
@@ -26,7 +26,7 @@ struct WorktreesPage: View {
                 SafeWorktreesSection(worktrees: safe)
             } else if !attention.isEmpty {
                 Card {
-                    Label("Nothing to clear. Each of these still has work in it, or is in use.", systemImage: "checkmark.circle.fill")
+                    Label("Nothing to clear", systemImage: "checkmark.circle.fill")
                         .labelStyle(NoticeLabelStyle())
                         .cardRow()
                 }
@@ -48,7 +48,7 @@ struct WorktreesPage: View {
             case .loaded where store.linked.isEmpty && store.lastResult == nil:
                 CalmEmptyState(
                     title: "No worktrees",
-                    message: "When an agent makes its own copy of one of your projects, it shows up here, so you can clear it away once the work is done."
+                    message: "Copies of your projects that agents make show up here."
                 ) {
                     WorktreesArt()
                 }
@@ -89,7 +89,7 @@ private struct SafeWorktreesSection: View {
             HStack(spacing: Metrics.spacingL) {
                 Headline(
                     value: bytes > 0 ? "\(bytes.formatted(.byteCount(style: .file))) to free up" : "Ready to tidy up",
-                    detail: "Nobody is using these, and every saved change stays in your project."
+                    detail: "Not in use. Every saved change stays in your project."
                 )
                 if store.isRemoving {
                     Loader()

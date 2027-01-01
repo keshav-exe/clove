@@ -4,6 +4,19 @@ import Testing
 @testable import Clove
 
 struct MenuBarHidingTests {
+    @Test func helpersAreNamedForTheirApp() {
+        #expect(MenuBarIcons.displayName("PasswordsMenuBarExtra") == "Passwords")
+        #expect(MenuBarIcons.displayName("Raycast") == "Raycast")
+        #expect(MenuBarIcons.displayName("MenuBarExtra") == "MenuBarExtra")
+    }
+
+    @Test func anIconIsDroppedJustAcrossTheLineOrTheArrow() {
+        let line = CGRect(x: 1000, y: 4, width: 17, height: 24), arrow = CGRect(x: 1020, y: 4, width: 28, height: 24)
+        func icon(_ isTucked: Bool) -> MenuBarIcon { MenuBarIcon(id: "a#0", pid: 1, name: "A", frame: .zero, isTucked: isTucked) }
+        #expect(MenuBarBoard.destination(for: icon(false), line: line, arrow: arrow).x < line.minX)
+        #expect(MenuBarBoard.destination(for: icon(true), line: line, arrow: arrow).x > arrow.maxX)
+    }
+
     private let laptop = MenuBarHiding.Screen(width: 1512, iconRoom: 663)
     private let external = MenuBarHiding.Screen(width: 1920, iconRoom: 1920)
 
@@ -79,9 +92,6 @@ struct MenuBarSettingsTests {
     @Test func everythingIsOffUntilAskedFor() {
         let settings = SettingsStore(defaults: makeDefaults())
         #expect(!settings.menuBarHidesIcons)
-        #expect(!settings.menuBarCollapsed)
-        #expect(settings.menuBarAutoHide == .never)
-        #expect(settings.menuBarAutoHide.delay == nil)
         #expect(settings.menuBarShortcuts.isEmpty)
     }
 
@@ -89,18 +99,12 @@ struct MenuBarSettingsTests {
         let defaults = makeDefaults()
         let settings = SettingsStore(defaults: defaults)
         settings.menuBarHidesIcons = true
-        settings.menuBarCollapsed = true
-        settings.menuBarAutoHide = .tenSeconds
-        settings.menuBarReveal = .click
         settings.menuBarIcon = false
         settings.searchHotKey = nil
         settings.menuBarShortcuts = [.clean, .storage]
 
         let reloaded = SettingsStore(defaults: defaults)
         #expect(reloaded.menuBarHidesIcons)
-        #expect(reloaded.menuBarCollapsed)
-        #expect(reloaded.menuBarAutoHide == .tenSeconds)
-        #expect(reloaded.menuBarReveal == .click)
         #expect(!reloaded.showsMenuBarIcon)
         #expect(reloaded.searchHotKey == nil)
         #expect(reloaded.menuBarShortcuts == [.clean, .storage])
@@ -109,10 +113,8 @@ struct MenuBarSettingsTests {
     @Test func unknownSavedValuesAreIgnored() {
         let defaults = makeDefaults()
         defaults.set(["storage", "secrets"], forKey: "menuBarShortcuts")
-        defaults.set(7, forKey: "menuBarAutoHide")
         let settings = SettingsStore(defaults: defaults)
         #expect(settings.menuBarShortcuts == [.storage])
-        #expect(settings.menuBarAutoHide == .never)
     }
 
     @Test func shortcutsToggleAndReorder() {
@@ -134,32 +136,57 @@ struct MenuBarSettingsTests {
         #expect(MenuBarShortcut.clean.target(tabs: PanelBlock.allCases) == .section(.clean))
     }
 
-    /// Writes the pane to PNGs when CLOVE_SNAPSHOT_DIR is set. Nothing otherwise.
-    @Test func renderPane() throws {
+    /// Writes the settings panes to PNGs when CLOVE_SNAPSHOT_DIR is set. Nothing otherwise.
+    @Test func renderPanes() throws {
         guard let dir = ProcessInfo.processInfo.environment["CLOVE_SNAPSHOT_DIR"] else { return }
         let settings = SettingsStore(defaults: makeDefaults())
         let model = AppModel(
             settings: settings,
             persistence: TagPersistence(fileURL: URL.temporaryDirectory.appending(path: "clove-menubar-tags.json"))
         )
-        for isOn in [false, true] {
-            settings.menuBarHidesIcons = isOn
-            settings.menuBarShortcuts = isOn ? [.storage, .activity, .clean] : []
+        settings.menuBarShortcuts = [.storage, .activity, .clean]
+        // How many screenfuls of each to take.
+        let views: [(String, Int, AnyView)] = [
+            ("menubar-off", 1, AnyView(MenuBarSettingsPane())),
+            ("menubar-on", 2, AnyView(MenuBarSettingsPane())),
+            ("general", 4, AnyView(GeneralSettingsPane())),
+            ("now", 3, AnyView(NowSettingsPane())),
+            ("windows", 1, AnyView(WindowsSettingsPane())),
+            ("sources", 2, AnyView(SourcesSettingsPane())),
+            ("privacy", 1, AnyView(PrivacySettingsPane())),
+            ("shortcuts", 2, AnyView(ShortcutsSettingsPane())),
+            ("optimize", 2, AnyView(OptimizePage())),
+        ]
+        for (pane, screens, view) in views {
+            settings.menuBarHidesIcons = pane == "menubar-on"
             for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-                let host = NSHostingView(rootView: MenuBarSettingsPane().environment(model))
-                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 820), styleMask: [.titled], backing: .buffered, defer: false)
+                let width: CGFloat = pane == "optimize" ? 860 : 620
+                let height: CGFloat = 600
+                let host = NSHostingView(rootView: view.frame(width: width, height: height).environment(model))
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 window.appearance = NSAppearance(named: appearance)
                 window.contentView = host
                 host.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: .now + 0.3)
-                let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-                window.appearance?.performAsCurrentDrawingAppearance {
-                    host.cacheDisplay(in: host.bounds, to: rep)
+                RunLoop.main.run(until: .now + (pane == "windows" ? 1.3 : 0.3))
+                for screen in 0..<screens {
+                    if screen > 0, let scroll = scrollView(in: host) {
+                        scroll.contentView.scroll(to: NSPoint(x: 0, y: CGFloat(screen) * 540))
+                        scroll.reflectScrolledClipView(scroll.contentView)
+                        RunLoop.main.run(until: .now + 0.1)
+                    }
+                    let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    window.appearance?.performAsCurrentDrawingAppearance {
+                        host.cacheDisplay(in: host.bounds, to: rep)
+                    }
+                    let data = try #require(rep.representation(using: .png, properties: [:]))
+                    try data.write(to: URL(filePath: dir).appending(path: "\(pane)-\(name)-\(screen + 1).png"))
                 }
-                let data = try #require(rep.representation(using: .png, properties: [:]))
-                try data.write(to: URL(filePath: dir).appending(path: "menubar-\(isOn ? "on" : "off")-\(name).png"))
             }
         }
+    }
+
+    private func scrollView(in view: NSView) -> NSScrollView? {
+        (view as? NSScrollView) ?? view.subviews.lazy.compactMap { self.scrollView(in: $0) }.first
     }
 }

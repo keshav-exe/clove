@@ -22,7 +22,7 @@ struct NotchMoment: Identifiable, Equatable {
     let symbol: String
     let tone: Tone
     let title: String
-    let detail: String?
+    var detail: String?
     var action: Action?
     var duration: Duration = .seconds(5)
     /// An agent's task starting or ending: shown as its card, glowing in its app's colours.

@@ -10,7 +10,7 @@ struct LibraryDetail: View {
             } else {
                 CalmEmptyState(
                     title: "Pick a skill",
-                    message: "Its description, groups, and every place it's installed show up here. Return copies its reference."
+                    message: "See what it does and where it's installed."
                 ) {
                     SkillsArt()
                 }

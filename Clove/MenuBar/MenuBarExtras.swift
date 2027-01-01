@@ -52,24 +52,20 @@ final class MenuBarExtras {
         if hadIcon == false, settings.showsMenuBarIcon { addedIcons = true }
         hadIcon = settings.showsMenuBarIcon
 
-        applyShelf(isOn: ready && settings.menuBarHidesIcons, autoHide: settings.menuBarAutoHide, reveal: settings.menuBarReveal, addedIcons: addedIcons)
+        applyShelf(isOn: ready && settings.menuBarHidesIcons, addedIcons: addedIcons)
     }
 
-    private func applyShelf(isOn: Bool, autoHide: MenuBarAutoHide, reveal: MenuBarReveal, addedIcons: Bool) {
+    private func applyShelf(isOn: Bool, addedIcons: Bool) {
         shelfTask?.cancel()
         guard isOn else {
-            guard let shelf else { return }
-            shelf.remove()
-            self.shelf = nil
-            // Turned on again, it starts with every icon in view.
-            settings.menuBarCollapsed = false
+            shelf?.remove()
+            shelf = nil
+            MenuBarBoard.shared.shelf = nil
             return
         }
         if let shelf {
-            shelf.autoHide = autoHide
-            shelf.reveal = reveal
-            // A new icon lands at the far left, behind the divider. Show it.
-            if addedIcons, shelf.isCollapsed { shelf.expand() }
+            // A new icon lands at the far left, behind the line. Show it.
+            if addedIcons { shelf.reveal() }
             return
         }
         // Icons made in the same moment can land in any order, and Clove's own
@@ -83,11 +79,10 @@ final class MenuBarExtras {
 
     private func makeShelf() {
         let shelf = MenuBarShelf()
-        shelf.autoHide = settings.menuBarAutoHide
-        shelf.reveal = settings.menuBarReveal
-        shelf.onChange = { [weak self] in self?.settings.menuBarCollapsed = $0 }
         shelf.onSettings = { SettingsOpener.openMenuBar() }
         self.shelf = shelf
-        if settings.menuBarCollapsed { shelf.collapseSoon() }
+        // Settings may be open on the board already, which keeps them out.
+        MenuBarBoard.shared.shelf = shelf
+        shelf.collapseSoon()
     }
 }

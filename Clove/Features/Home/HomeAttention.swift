@@ -4,7 +4,7 @@ import SwiftUI
 struct HomeAttention: Identifiable {
     let id: String
     let title: String
-    let detail: String
+    var detail: String?
     let symbolName: String
     let destination: SidebarItem
     /// Some items are fixed in System Settings, not in Clove.
@@ -43,7 +43,7 @@ struct HomeAttention: Identifiable {
                 items.append(HomeAttention(
                     id: "low-space",
                     title: "Your Mac is \(Int((fullness * 100).rounded()))% full",
-                    detail: "\(StorageFormat.gb(volume.available)) left. See what's taking up the space.",
+                    detail: "\(StorageFormat.gb(volume.available)) left",
                     symbolName: "internaldrive.badge.exclamationmark",
                     destination: .storage,
                     isWarning: true
@@ -54,7 +54,6 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "caches",
                 title: "\(StorageFormat.gb(storage.clearableBytes(for: .caches))) of caches to clear",
-                detail: storage.trashFirst ? "Safe to clear. They go to the Trash first." : "Safe to clear. Apps rebuild them as needed.",
                 symbolName: "square.stack.3d.up",
                 destination: .storage
             ))
@@ -65,7 +64,7 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "full-disk-access",
                 title: "See what's in your Trash",
-                detail: "Clove needs Full Disk Access to measure and empty it.",
+                detail: "Needs Full Disk Access",
                 symbolName: "lock.shield",
                 destination: .storage,
                 action: .fullDiskAccess
@@ -75,7 +74,7 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "accessibility",
                 title: "Insert skills into any app",
-                detail: "Clove needs Accessibility access to type into your editor.",
+                detail: "Needs Accessibility access",
                 symbolName: "hand.raised",
                 destination: .home,
                 action: .accessibility
@@ -87,7 +86,6 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "updates",
                 title: updates == 1 ? "1 skill has an update" : "\(updates) skills have updates",
-                detail: "Newer versions are on skills.sh.",
                 symbolName: "arrow.down.circle",
                 destination: .library(.all)
             ))
@@ -99,7 +97,7 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "unused",
                 title: candidates.count == 1 ? "1 skill you don't use" : "\(candidates.count) skills you don't use",
-                detail: "They take up \(tokens.formatted()) tokens in every agent session.",
+                detail: "\(tokens.formatted()) tokens in every agent session",
                 symbolName: "leaf",
                 destination: .cleanup
             ))
@@ -110,7 +108,7 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "leftovers",
                 title: "Old agent downloads",
-                detail: "\(leftoverBytes.formatted(.byteCount(style: .file))) of browsers and packages agents left behind.",
+                detail: "\(leftoverBytes.formatted(.byteCount(style: .file))) of browsers and packages",
                 symbolName: "shippingbox",
                 destination: .cleanup
             ))
@@ -121,7 +119,7 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "history",
                 title: "Old conversations",
-                detail: "\(history.formatted(.byteCount(style: .file))) of saved agent transcripts.",
+                detail: history.formatted(.byteCount(style: .file)),
                 symbolName: "clock.arrow.circlepath",
                 destination: .cleanup
             ))
@@ -132,7 +130,6 @@ struct HomeAttention: Identifiable {
             items.append(HomeAttention(
                 id: "servers",
                 title: devServers == 1 ? "1 dev server still running" : "\(devServers) dev servers still running",
-                detail: "Stop the ones you're done with.",
                 symbolName: "server.rack",
                 destination: .running
             ))

@@ -14,14 +14,17 @@ final class MenuBarShelf: NSObject {
     }
 
     private(set) var isCollapsed = false
-    var autoHide: MenuBarAutoHide = .never {
-        didSet { if autoHide != oldValue { scheduleAutoHide() } }
+    /// Keeps the icons out while you're choosing which ones to tuck away.
+    var isHeldOpen = false {
+        didSet {
+            guard isHeldOpen != oldValue else { return }
+            if isHeldOpen {
+                expand()
+            } else {
+                collapse()
+            }
+        }
     }
-    var reveal: MenuBarReveal = .hover {
-        didSet { if reveal != oldValue, isCollapsed { watchForPeek() } }
-    }
-    /// Someone clicked the arrow, or it hid on its own; not called for safety expansions.
-    var onChange: (Bool) -> Void = { _ in }
     var onSettings: () -> Void = {}
 
     /// Left to right: the divider, any spacers, the arrow.
@@ -29,12 +32,10 @@ final class MenuBarShelf: NSObject {
     private var separator: NSStatusItem { items[0] }
     private var arrow: NSStatusItem { items[items.count - 1] }
     private var spacers: ArraySlice<NSStatusItem> { items.dropFirst().dropLast() }
-    private var autoHideTask: Task<Void, Never>?
     private var checkTask: Task<Void, Never>?
     private let peekWatcher = MenuBarPeek()
-    /// Runs while the icons are only out for a moment.
-    private var peekTask: Task<Void, Never>?
-    private var peekStarted: ContinuousClock.Instant?
+    /// Runs while the icons are out, to tuck them away once you're done.
+    private var revealTask: Task<Void, Never>?
     private var screenObserver: (any NSObjectProtocol)?
 
     override init() {
@@ -47,7 +48,7 @@ final class MenuBarShelf: NSObject {
         }.reversed()
         super.init()
         dress()
-        peekWatcher.onReveal = { [weak self] in self?.peek() }
+        peekWatcher.onReveal = { [weak self] in self?.reveal() }
         checkTask = Task { [weak self] in
             try? await Task.sleep(for: MenuBarHiding.settle)
             guard !Task.isCancelled else { return }
@@ -62,11 +63,9 @@ final class MenuBarShelf: NSObject {
     }
 
     func remove() {
-        autoHideTask?.cancel()
         checkTask?.cancel()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         expand()
-        autoHideTask?.cancel()
         items.forEach(NSStatusBar.system.removeStatusItem)
         Status.shared.problem = nil
     }
@@ -86,8 +85,8 @@ final class MenuBarShelf: NSObject {
     @discardableResult
     func collapse() -> Bool {
         guard !isCollapsed else { return true }
-        autoHideTask?.cancel()
-        endPeek()
+        guard !isHeldOpen else { return false }
+        endReveal()
         arrange()
         let arrowX = arrow.position
         let separatorX = separator.position
@@ -122,20 +121,19 @@ final class MenuBarShelf: NSObject {
     func expand() {
         checkTask?.cancel()
         peekWatcher.stop()
-        endPeek()
+        endReveal()
         separator.length = NSStatusItem.variableLength
         spacers.forEach { $0.length = 0 }
         isCollapsed = false
         drawArrow()
-        scheduleAutoHide()
     }
 
-    // MARK: - Peeking
+    // MARK: - Showing
 
     private func watchForPeek() {
         guard let button = arrow.button, let window = button.window, let screen = window.screen else { return }
         let arrowFromRight = screen.frame.maxX - window.frame.minX
-        peekWatcher.start(reveal, zones: NSScreen.screens.compactMap { screen in
+        peekWatcher.start(zones: NSScreen.screens.compactMap { screen in
             MenuBarHiding.peekZone(
                 screen: screen.frame, barHeight: screen.menuBarHeight,
                 notchRight: screen.auxiliaryTopRightArea?.minX, arrowFromRight: arrowFromRight
@@ -143,15 +141,13 @@ final class MenuBarShelf: NSObject {
         })
     }
 
-    /// Shows the icons until the pointer leaves the bar, and for as long as one
-    /// of their menus is open. Nothing is saved: they're still hidden icons.
-    func peek() {
+    /// Brings the icons out. They tuck themselves away once the pointer has
+    /// left the bar and none of their menus is open.
+    func reveal() {
         guard isCollapsed else { return }
         let alreadyOpen = MenuBarPeek.hangingWindows()
         expand()
-        autoHideTask?.cancel()
-        peekStarted = .now
-        peekTask = Task { [weak self] in
+        revealTask = Task { [weak self] in
             var left: ContinuousClock.Instant?
             while true {
                 try? await Task.sleep(for: .milliseconds(250))
@@ -159,7 +155,7 @@ final class MenuBarShelf: NSObject {
                 if Self.isPointerInMenuBar || !MenuBarPeek.hangingWindows().isSubset(of: alreadyOpen) {
                     left = nil
                 } else if let since = left {
-                    guard ContinuousClock.now - since >= MenuBarHiding.peekLinger else { continue }
+                    guard ContinuousClock.now - since >= MenuBarHiding.linger else { continue }
                     collapse()
                     return
                 } else {
@@ -169,10 +165,9 @@ final class MenuBarShelf: NSObject {
         }
     }
 
-    private func endPeek() {
-        peekTask?.cancel()
-        peekTask = nil
-        peekStarted = nil
+    private func endReveal() {
+        revealTask?.cancel()
+        revealTask = nil
     }
 
     /// The divider goes out of sight with the icons it hides. If it's still
@@ -185,28 +180,13 @@ final class MenuBarShelf: NSObject {
         // says nothing about whether hiding worked.
         guard dividerShows || NSMenu.menuBarVisible() else { return }
         expand()
-        autoHideTask?.cancel()
         Status.shared.problem = .didNotHide
     }
 
     private func screensChanged() {
-        guard isCollapsed || peekTask != nil else { return }
+        guard isCollapsed || revealTask != nil else { return }
         expand()
         collapseSoon()
-    }
-
-    private func scheduleAutoHide() {
-        autoHideTask?.cancel()
-        guard !isCollapsed, let delay = autoHide.delay else { return }
-        autoHideTask = Task { [weak self] in
-            try? await Task.sleep(for: delay)
-            guard let self, !Task.isCancelled else { return }
-            if Self.isPointerInMenuBar {
-                scheduleAutoHide()
-            } else if collapse() {
-                onChange(true)
-            }
-        }
     }
 
     // MARK: - Arrow
@@ -231,9 +211,9 @@ final class MenuBarShelf: NSObject {
         }
         spacers.forEach { $0.length = 0 }
         separator.length = NSStatusItem.variableLength
-        separator.button?.image = NSImage(systemSymbolName: "line.diagonal", accessibilityDescription: nil)
+        separator.button?.image = Self.hairline
         separator.button?.appearsDisabled = true
-        separator.button?.toolTip = "Hold ⌘ and drag icons to the left of this line to hide them"
+        separator.button?.toolTip = "Icons left of this line tuck away"
         separator.button?.setAccessibilityLabel("Divider for hidden icons")
         arrow.length = NSStatusItem.variableLength
         arrow.button?.target = self
@@ -243,7 +223,7 @@ final class MenuBarShelf: NSObject {
     }
 
     private func drawArrow() {
-        let title = isCollapsed ? "Show More" : "Show Less"
+        let title = isCollapsed ? "Show hidden" : "Tuck away"
         arrow.button?.image = NSImage(systemSymbolName: isCollapsed ? "chevron.left" : "chevron.right", accessibilityDescription: nil)
         arrow.button?.toolTip = title
         arrow.button?.setAccessibilityLabel("\(title) menu bar icons")
@@ -261,16 +241,8 @@ final class MenuBarShelf: NSObject {
     @objc
     func toggle() {
         if isCollapsed {
-            expand()
-            onChange(false)
-        } else if let peekStarted, ContinuousClock.now - peekStarted < .seconds(1) {
-            // Reaching for the arrow set off the peek first. The click meant show.
-            endPeek()
-            scheduleAutoHide()
-            onChange(false)
-        } else if collapse() {
-            onChange(true)
-        } else {
+            reveal()
+        } else if !collapse() {
             showMenu()
         }
     }
@@ -282,8 +254,7 @@ final class MenuBarShelf: NSObject {
             menu.addItem(withTitle: problem.title, action: nil, keyEquivalent: "").isEnabled = false
             menu.addItem(.separator())
         }
-        menu.addItem(withTitle: isCollapsed ? "Show More" : "Show Less", action: #selector(toggle), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Menu Bar Settings…", action: #selector(openSettings), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Choose Icons…", action: #selector(openSettings), keyEquivalent: "").target = self
         // Attached only while it shows, so a left click stays free for the arrow.
         arrow.menu = menu
         arrow.button?.performClick(nil)
@@ -295,7 +266,27 @@ final class MenuBarShelf: NSObject {
         onSettings()
     }
 
+    /// Just enough to see where the hidden ones start, while they're out.
+    private static let hairline: NSImage = {
+        let image = NSImage(size: NSSize(width: 1, height: 14), flipped: false) { rect in
+            NSColor.black.withAlphaComponent(0.45).setFill()
+            rect.fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
     // MARK: - Reading the bar
+
+    /// Where the line and the arrow are, measured from the top left of the
+    /// main screen. Nil while they're hidden, when positions are stale.
+    var marks: (line: CGRect, arrow: CGRect)? {
+        guard !isCollapsed, let line = separator.button?.window?.frame, let arrow = arrow.button?.window?.frame, line.minX < arrow.minX else { return nil }
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        let flipped = { (rect: CGRect) in CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height) }
+        return (flipped(line), flipped(arrow))
+    }
 
     private static var screens: [MenuBarHiding.Screen] {
         NSScreen.screens.map { screen in
@@ -328,7 +319,7 @@ extension NSStatusItem {
 extension MenuBarHiding.Problem {
     var title: String {
         switch self {
-        case .dividerMisplaced: "The divider is on the wrong side of the arrow"
+        case .dividerMisplaced: "The line is on the wrong side of the arrow"
         case .didNotHide: "macOS kept the icons in view"
         }
     }

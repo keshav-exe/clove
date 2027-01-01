@@ -150,12 +150,12 @@ final class NotchLiveMonitor {
 
     private func limitNearlyUsed(_ agent: LimitsAgent, _ window: UsageWindow) {
         guard model.settings.notchLimitMoments, model.settings.showsUsageLimits else { return }
-        let reset = window.resetsAt.map { " · resets " + $0.formatted(.relative(presentation: .named)) } ?? ""
+        let reset = window.resetsAt.map { "Resets " + $0.formatted(.relative(presentation: .named)) }
         notch.present(NotchMoment(
             symbol: "gauge.with.dots.needle.100percent",
             tone: .warning,
             title: "\(agent.title) \(window.title.lowercased()) limit at \(Int(window.usedPercent.rounded()))%",
-            detail: "Pace yourself\(reset)",
+            detail: reset,
             duration: .seconds(7)
         ))
     }
@@ -182,7 +182,6 @@ final class NotchLiveMonitor {
                 symbol: "internaldrive",
                 tone: .warning,
                 title: "Only \(StorageFormat.capacity(volume.available)) free",
-                detail: "Caches and agent leftovers are often the quickest win.",
                 action: NotchMoment.Action(title: "Review") { [weak self] in
                     self?.openStorage()
                 },

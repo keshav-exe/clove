@@ -4,6 +4,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case general
     case now
     case menuBar
+    case windows
     case sources
     case shortcuts
     case privacy
@@ -18,6 +19,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "General"
         case .now: "Now"
         case .menuBar: "Menu Bar"
+        case .windows: "Windows"
         case .sources: "Folders"
         case .shortcuts: "Shortcuts"
         case .privacy: "Privacy"
@@ -30,6 +32,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .now: "dot.radiowaves.left.and.right"
         case .menuBar: "menubar.rectangle"
+        case .windows: "rectangle.split.2x1"
         case .sources: "folder"
         case .shortcuts: "keyboard"
         case .privacy: "lock.shield"

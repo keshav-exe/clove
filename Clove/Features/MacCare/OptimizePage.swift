@@ -10,7 +10,7 @@ struct OptimizePage: View {
         let selected = CareOptimizeTask.allCases.filter { care.optimizeSelection.contains($0) }
 
         OverviewPage {
-            PageHeader(title: "Optimize", summary: "Refresh caches and services, compact databases, and repair small things that slow a Mac down. Nothing here deletes your files.")
+            PageHeader(title: "Optimize", info: "Point at a task to see exactly what it does. Nothing here deletes your files.")
 
             Card {
                 HStack(spacing: Metrics.spacingL) {
@@ -49,7 +49,7 @@ struct OptimizePage: View {
         let care = model.macCare
         if let task = care.optimizing { return "\(task.title)…" }
         if !finished.isEmpty { return "Last run: \(runSummary(finished))." }
-        return selected.contains(where: \.needsAdmin) ? "macOS asks for your password once, for all of them." : "None of these need your password."
+        return selected.contains(where: \.needsAdmin) ? "Asks for your password once" : "No password needed"
     }
 
     private func runSummary(_ finished: [CareOptimizeTask]) -> String {
@@ -73,21 +73,15 @@ private struct OptimizeRow: View {
         }
         let result = care.optimizeResults[task]
 
-        HStack(alignment: .top, spacing: Metrics.spacingM) {
+        HStack(spacing: Metrics.spacingM) {
             Toggle(task.title, isOn: isOn)
                 .toggleStyle(.checkbox)
                 .labelsHidden()
                 .disabled(care.isOptimizing)
+                .accessibilityHint(task.detail)
+            RowSymbol(task.symbol)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Metrics.spacingS) {
-                    Text(task.title).prose(13, .medium).foregroundStyle(Palette.ink)
-                    if task.needsAdmin { Badge(text: "Password") }
-                    if task.needsFullDiskAccess { Badge(text: "Full Disk Access") }
-                }
-                Text(task.detail)
-                    .prose(12)
-                    .foregroundStyle(Palette.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(task.title).prose(13, .medium).foregroundStyle(Palette.ink)
                 if let result {
                     HStack(spacing: 4) {
                         Image(systemName: symbol(result.status))
@@ -104,8 +98,22 @@ private struct OptimizeRow: View {
             }
             Spacer(minLength: 0)
             if care.optimizing == task { Loader() }
+            if task.needsAdmin { need("lock", "Needs your password") }
+            if task.needsFullDiskAccess { need("hand.raised", "Needs Full Disk Access") }
         }
         .cardRow()
+        .contentShape(.rect)
+        .help(task.detail)
+    }
+
+    private func need(_ symbol: String, _ label: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 12))
+            .foregroundStyle(Palette.inkTertiary)
+            .frame(width: 16, height: 24)
+            .contentShape(.rect)
+            .help(label)
+            .accessibilityLabel(label)
     }
 
     private func symbol(_ status: CareOptimizeResult.Status) -> String {
@@ -132,13 +140,12 @@ private struct TouchIDCard: View {
         let care = model.macCare
         Card(title: "Terminal") {
             HStack(spacing: Metrics.spacingL) {
+                RowSymbol("touchid")
                 RowLabel(
                     title: "Touch ID for sudo",
-                    detail: CareTouchID.isAvailable
-                        ? "Approve sudo with your fingerprint. Clove writes /etc/pam.d/sudo_local, which macOS keeps across updates, and asks for your password once."
-                        : "This Mac doesn't have Touch ID's sudo module.",
-                    wraps: true
+                    detail: CareTouchID.isAvailable ? "Writes /etc/pam.d/sudo_local" : "Not available on this Mac"
                 )
+                .help("Approve sudo with your fingerprint. macOS keeps this across updates and asks for your password once.")
                 if care.isChangingTouchID { Loader() }
                 Toggle("Touch ID for sudo", isOn: Binding {
                     care.touchIDEnabled

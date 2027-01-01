@@ -10,7 +10,7 @@ struct CleanPage: View {
         let care = model.macCare
 
         OverviewPage {
-            PageHeader(title: "Clean", summary: "Caches, logs, project builds and installers. What's safe to clear is ticked for you.") {
+            PageHeader(title: "Clean", info: "What's safe to clear is ticked for you. Everything goes to the Trash first.") {
                 Button("Look Again") { care.scanClean() }
                     .disabled(care.cleanState == .scanning || care.isCleaning)
             }
@@ -66,8 +66,11 @@ private struct CleanOverview: View {
             }
         } else if care.cleanState == .done {
             Card {
-                RowLabel(title: "Nothing worth clearing", detail: "Caches grow back as you work. Look again in a week or two.")
-                    .cardRow()
+                HStack(spacing: Metrics.spacingM) {
+                    RowSymbol("checkmark.circle")
+                    RowLabel(title: "Nothing worth clearing")
+                }
+                .cardRow()
             }
         }
     }
@@ -104,12 +107,14 @@ private struct CleanSectionRows: View {
             }
             .toggleStyle(.checkbox)
             .labelsHidden()
-            RowLabel(title: group.section.title, detail: group.section.what, wraps: true)
+            RowSymbol(group.section.symbol)
+            RowLabel(title: group.section.title)
             RowValue(text: StorageFormat.gb(group.bytes))
             Chevron(isOpen: isExpanded)
         }
         .cardRow()
         .contentShape(.rect)
+        .help(group.section.what)
         .onTapGesture { isExpanded.toggle() }
         .accessibilityAction(named: isExpanded ? "Collapse" : "Expand") { isExpanded.toggle() }
 

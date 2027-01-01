@@ -11,7 +11,7 @@ struct DiscoverDetail: View {
             } else {
                 CalmEmptyState(
                     title: "Pick a skill to read",
-                    message: "You'll see its SKILL.md, its security audits, and how many people use it. Installing takes one click."
+                    message: "See its SKILL.md and security audits, and install it."
                 ) {
                     DiscoverArt()
                 }

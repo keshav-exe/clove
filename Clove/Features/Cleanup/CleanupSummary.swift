@@ -14,7 +14,7 @@ struct CleanupSummary: View {
         Group {
             if let report = cleanup.usage.value {
                 OverviewPage {
-                    PageHeader(title: "Cleanup", summary: "Skills and commands you don't use still take up room in every agent session.")
+                    PageHeader(title: "Cleanup")
 
                     if let result = cleanup.lastResult {
                         CleanupDoneView(result: result, undo: undo, dismiss: cleanup.dismissResult)
@@ -105,9 +105,6 @@ private struct AlwaysKeptSheet: View {
         VStack(alignment: .leading, spacing: Metrics.spacingM) {
             Text("Always Kept")
                 .font(.headline)
-            Text("Cleanup never lists these, however long they go unused.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
             List(kept, id: \.self) { id in
                 HStack {
                     Text(Self.name(for: id))

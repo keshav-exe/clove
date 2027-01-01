@@ -14,7 +14,7 @@ struct ExplorerPage: View {
         let folderName = care.explorerFolder.lastPathComponent == "/" || care.explorerFolder.lastPathComponent.isEmpty ? "the whole disk" : care.explorerFolder.lastPathComponent
 
         OverviewPage {
-            PageHeader(title: "Explore Disk", summary: "Open any folder to see what's inside it, biggest first.")
+            PageHeader(title: "Explore Disk")
 
             HStack(spacing: Metrics.spacingS) {
                 ForEach(Array(care.explorerPath.enumerated()), id: \.offset) { index, folder in

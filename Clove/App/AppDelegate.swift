@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: PanelController?
     private var island: NotchModel?
     private let dock = DockPresence()
+    private let snapper = WindowSnapper()
     private lazy var menuBarExtras = MenuBarExtras(settings: model.settings)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -38,8 +39,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             switch key {
             case .panel: self?.togglePanel()
             case .search: self?.toggleLauncher()
+            case .snap: self?.snapper.press()
+            case .snapUp: self?.snapper.step(by: -1)
+            case .snapDown: self?.snapper.step(by: 1)
+            case .snapLeft: self?.snapper.put(on: .leading)
+            case .snapRight: self?.snapper.put(on: .trailing)
+            case .snapCancel: self?.snapper.cancel()
+            case .snapPutBack: self?.snapper.putBack()
             }
         }
+        snapper.modifiers = { [weak self] in self?.model.settings.snapHotKey?.modifiers ?? [] }
+        snapper.onHolding = { [weak self] in self?.takeSnappingKeys($0) }
         configureLauncher()
         WindowBridge.shared.suspendHotKey = { [weak self] suspended in
             guard let self else { return }
@@ -77,6 +87,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.notch?.setPinned(true)
                 self?.panel?.setPinned(true)
                 self?.openPanel(on: block)
+            }
+        }
+        // `-notchMotion`: open and close the notch a few times, for recording how it moves.
+        if CommandLine.arguments.contains("-notchMotion") {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(3))
+                for _ in 0..<3 {
+                    self?.notch?.open(nil, focused: CommandLine.arguments.contains("-focused"))
+                    try? await Task.sleep(for: .milliseconds(740))
+                    self?.notch?.close()
+                    try? await Task.sleep(for: .milliseconds(900))
+                }
+                NSApp.terminate(nil)
             }
         }
         #endif
@@ -243,6 +266,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             switch command {
             case .openPanel: togglePanel()
             case .toggleIcons: menuBarExtras.toggleIcons()
+            case .snapNext: snapper.snapNext()
+            case .arrangeWindows: snapper.arrangeAll()
+            case .putWindowsBack: snapper.putBack()
             case .newSkill:
                 menu.onShow(.library(.all))
                 model.isShowingSkillBuilder = true
@@ -264,13 +290,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launcher.toggle()
     }
 
+    private func takeSnappingKeys(_ holding: Bool) {
+        guard let modifiers = model.settings.snapHotKey?.modifiers else { return }
+        for (key, code) in HotKeyCenter.Key.whileSnapping {
+            if holding {
+                hotKeys.register(KeyChord(keyCode: code, modifiers: modifiers), for: key)
+            } else {
+                hotKeys.unregister(key)
+            }
+        }
+    }
+
     private func applyHotKey() {
         let settings = model.settings
-        // Let go of both first, so two shortcuts can trade keys.
-        HotKeyCenter.Key.allCases.forEach(hotKeys.unregister)
+        // Let go of them all first, so two shortcuts can trade keys.
+        HotKeyCenter.Key.permanent.forEach(hotKeys.unregister)
         let panelChord = settings.hotKeyEnabled ? settings.hotKey : nil
         settings.hotKeyIsRegistered = panelChord.map { hotKeys.register($0, for: .panel) } ?? true
         settings.searchHotKeyIsRegistered = settings.searchHotKey.map { hotKeys.register($0, for: .search) } ?? true
+        let ready = settings.hasCompletedOnboarding
+        settings.snapHotKeyIsRegistered = ready ? settings.snapHotKey.map { hotKeys.register($0, for: .snap) } ?? true : true
     }
 
     private func watchSettings() {
@@ -279,6 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = settings.hotKey
             _ = settings.hotKeyEnabled
             _ = settings.searchHotKey
+            _ = settings.snapHotKey
             _ = settings.menuBarIcon
             _ = settings.hideDockIcon
             _ = settings.keepPanelOnTop

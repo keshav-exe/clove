@@ -267,7 +267,7 @@ private struct EmptyWell: View {
             Image(systemName: "pin")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(.tertiary)
-            Text("Drag files onto the notch to pin them here.\nPinned captures show up too.")
+            Text("Drag files here to pin them")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

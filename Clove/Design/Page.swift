@@ -1,17 +1,23 @@
 import SwiftUI
 
-/// A page's name, what it's for when that isn't obvious, and its main control.
+/// A page's name, a fact about it, and its main control.
 struct PageHeader<Trailing: View>: View {
     let title: String
     var summary: String?
+    /// What isn't obvious about the page, behind an ⓘ beside its name.
+    var info: String?
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(alignment: .top, spacing: Metrics.spacingL) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .display(22)
-                    .foregroundStyle(Palette.ink)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(title)
+                        .display(22)
+                        .foregroundStyle(Palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if let info { InfoButton(info) }
+                }
                 if let summary {
                     Text(summary)
                         .prose(13)
@@ -20,8 +26,6 @@ struct PageHeader<Trailing: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             trailing
         }
@@ -30,8 +34,8 @@ struct PageHeader<Trailing: View>: View {
 }
 
 extension PageHeader where Trailing == EmptyView {
-    init(title: String, summary: String? = nil) {
-        self.init(title: title, summary: summary) { EmptyView() }
+    init(title: String, summary: String? = nil, info: String? = nil) {
+        self.init(title: title, summary: summary, info: info) { EmptyView() }
     }
 }
 

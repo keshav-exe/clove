@@ -12,7 +12,7 @@ struct SourcesSettingsPane: View {
 
         SettingsPage {
             Section {
-                SettingsRow(title: "Skills indexed", subtitle: "Across every folder below", symbol: "square.stack.3d.up.fill", tint: Palette.Vivid.blue) {
+                SettingsRow(title: "Skills indexed", hint: "Across every folder below", symbol: "square.stack.3d.up.fill", tint: Palette.Vivid.blue) {
                     HStack(spacing: 10) {
                         if model.isScanning {
                             Loader()
@@ -30,8 +30,8 @@ struct SourcesSettingsPane: View {
             }
 
             Section {
-                SettingsToggle(title: "Plugin skills", subtitle: "Skills that ship inside Cursor and Claude plugins", symbol: "puzzlepiece.extension.fill", tint: Palette.Vivid.pink, isOn: $settings.includePlugins)
-                SettingsToggle(title: "Project skills", subtitle: "Skills inside your repositories", symbol: "folder.fill.badge.gearshape", tint: Palette.Vivid.orange, isOn: $settings.includeProjects)
+                SettingsToggle(title: "Plugin skills", hint: "Skills that ship inside Cursor and Claude plugins", symbol: "puzzlepiece.extension.fill", tint: Palette.Vivid.pink, isOn: $settings.includePlugins)
+                SettingsToggle(title: "Project skills", hint: "Skills inside your repositories", symbol: "folder.fill.badge.gearshape", tint: Palette.Vivid.orange, isOn: $settings.includeProjects)
             } header: {
                 Text("Include")
             }
@@ -42,9 +42,6 @@ struct SourcesSettingsPane: View {
                 }
             } header: {
                 Text("Agent Folders")
-            } footer: {
-                Text("Clove reads these folders in your home directory and never changes them.")
-                    .settingsFooter()
             }
 
             Section {
@@ -58,10 +55,7 @@ struct SourcesSettingsPane: View {
                 }
                 .buttonStyle(.borderless)
             } header: {
-                Text("Project Folders")
-            } footer: {
-                Text("macOS lets Clove into a folder only once you pick it here.")
-                    .settingsFooter()
+                SettingsHeader(title: "Project Folders", info: "macOS lets Clove into a folder only once you pick it here.")
             }
         }
         .onChange(of: model.settings.includePlugins) { refresh() }
@@ -93,7 +87,10 @@ private struct FolderRow: View {
         LabeledContent {
             HStack(spacing: 8) {
                 if root.exists {
-                    StatusBadge(text: "Found")
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Palette.mint)
+                        .help("Found")
+                        .accessibilityLabel("Found")
                 } else {
                     StatusBadge(text: "Not on this Mac", tint: Color.secondary.opacity(0.5))
                 }

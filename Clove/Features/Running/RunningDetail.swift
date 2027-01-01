@@ -13,7 +13,7 @@ struct RunningDetail: View {
             } else {
                 CalmEmptyState(
                     title: "Pick a process",
-                    message: "You'll see what started it, where it runs, and how much memory it holds. Stop it here if it's left over."
+                    message: "See what started it, and stop it."
                 ) {
                     RunningArt()
                 }

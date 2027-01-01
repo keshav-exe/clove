@@ -1,28 +1,14 @@
 import SwiftUI
 
+/// What Return does, as keys and pictures. Arrows and Tab work the way they do everywhere.
 struct PanelShortcutHints: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         HStack(spacing: 12) {
-            hint(keys: ["↑↓"], label: "move")
-            hint(keys: ["↩"], label: "insert")
-            hint(keys: ["⌥↩"], label: "copy")
-
-            if !model.pinnedGroups.isEmpty {
-                hint(keys: ["⇥"], label: "groups")
-            }
-
-            Spacer(minLength: 0)
-
-            if model.selectedSkills.count > 1 {
-                Text("\(model.selectedSkills.count) selected")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-            }
+            hint("↩", symbol: "text.insert", help: "Insert")
+            hint("⌥↩", symbol: "doc.on.doc", help: "Copy")
         }
-        .islandPadding()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
     }
@@ -38,25 +24,21 @@ struct PanelShortcutHints: View {
         return parts.joined(separator: ", ")
     }
 
-    private func hint(keys: [String], label: String) -> some View {
+    private func hint(_ key: String, symbol: String, help: String) -> some View {
         HStack(spacing: 5) {
-            ForEach(keys, id: \.self) { key in
-                Text(key)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.primary.opacity(0.85))
-                    .fixedSize()
-                    .padding(.horizontal, 5)
-                    .frame(minWidth: 18, minHeight: 17)
-                    .background(.primary.opacity(0.1), in: .rect(cornerRadius: 4, style: .continuous))
-            }
-
-            Text(label)
+            Text(key)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.primary.opacity(0.85))
+                .padding(.horizontal, 5)
+                .frame(minWidth: 18, minHeight: 17)
+                .background(.primary.opacity(0.1), in: .rect(cornerRadius: 4, style: .continuous))
+            Image(systemName: symbol)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: true, vertical: false)
-                .lineLimit(1)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .fixedSize()
+        .contentShape(.rect)
+        .help(help)
         .accessibilityHidden(true)
     }
 }

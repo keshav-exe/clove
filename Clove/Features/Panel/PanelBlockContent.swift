@@ -66,8 +66,7 @@ struct NowTab: View {
         }
         .scrollIndicators(.never)
         .scrollBounceBehavior(.basedOnSize)
-        // A board taller than the island fades out under its edge, not sliced mid-line.
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .softScrollEdges()
         .task {
             await model.containers.refresh()
         }
@@ -119,7 +118,7 @@ struct TrendingList: View {
         case .failed(let message):
             PanelBlockEmpty(symbol: "wifi.exclamationmark", title: "Can't reach skills.sh", text: message, actionTitle: "Try Again", action: retry)
         case .loaded(let skills) where skills.isEmpty:
-            PanelBlockEmpty(symbol: "chart.line.uptrend.xyaxis", title: "Nothing trending", text: "skills.sh has no trending skills right now.", actionTitle: "Try Again", action: retry)
+            PanelBlockEmpty(symbol: "chart.line.uptrend.xyaxis", title: "Nothing trending", actionTitle: "Try Again", action: retry)
         case .loaded(let skills):
             ScrollView {
                 VStack(spacing: 1) {
@@ -139,7 +138,7 @@ struct TrendingList: View {
                 .islandPadding()
             }
             .scrollIndicators(.never)
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .softScrollEdges()
         }
     }
 }
@@ -148,7 +147,7 @@ struct TrendingList: View {
 struct PanelBlockEmpty: View {
     let symbol: String
     let title: String
-    let text: String
+    var text: String?
     let actionTitle: String
     let action: () -> Void
 
@@ -163,14 +162,16 @@ struct PanelBlockEmpty: View {
                 .display(14)
                 .lineLimit(1)
                 .padding(.top, 10)
-            Text(text)
-                .prose(12)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 270)
-                .padding(.top, 4)
+            if let text {
+                Text(text)
+                    .prose(12)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 270)
+                    .padding(.top, 4)
+            }
             Button(actionTitle, action: action)
                 .buttonStyle(NotchPillButtonStyle(isProminent: true))
                 .padding(.top, 14)

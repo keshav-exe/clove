@@ -8,28 +8,28 @@ struct ShortcutsSettingsPane: View {
 
         SettingsPage {
             Section {
-                SettingsToggle(title: "Global shortcut", subtitle: "Opens Clove from any app", symbol: "command", tint: Palette.Vivid.blue, isOn: $settings.hotKeyEnabled)
-                SettingsRow(title: "Shortcut", subtitle: "Click, then press the keys you want", symbol: "keyboard.fill", tint: Color(white: 0.45)) {
+                SettingsToggle(title: "Global shortcut", hint: "Opens Clove from any app", symbol: "command", tint: Palette.Vivid.blue, isOn: $settings.hotKeyEnabled)
+                SettingsRow(title: "Shortcut", hint: "Click, then press the keys you want", symbol: "keyboard.fill", tint: Color(white: 0.45)) {
                     KeyRecorderView(chord: $settings.hotKey)
                         .fixedSize()
                 }
                 .disabled(!settings.hotKeyEnabled)
                 if settings.hotKeyEnabled, settings.hotKey != nil, !settings.hotKeyIsRegistered {
-                    SettingsRow(title: "Another app is using that shortcut", subtitle: "Pick a different one, or quit the other app", symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow) { EmptyView() }
+                    SettingsRow(title: "Another app is using that shortcut", hint: "Pick a different one, or quit the other app", symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow) { EmptyView() }
                 }
             } header: {
                 Text("Open Clove")
             }
 
             Section {
-                SettingsRow(title: "Search shortcut", subtitle: "Opens the search bar from any app. Delete clears it", symbol: "magnifyingglass", tint: Palette.Vivid.violet) {
+                SettingsRow(title: "Search shortcut", hint: "Opens the search bar from any app. Delete clears it", symbol: "magnifyingglass", tint: Palette.Vivid.violet) {
                     KeyRecorderView(chord: $settings.searchHotKey)
                         .fixedSize()
                 }
                 if settings.searchHotKey != nil, !settings.searchHotKeyIsRegistered {
                     SettingsRow(
                         title: settings.hotKeyEnabled && settings.searchHotKey == settings.hotKey ? "Clove's panel already uses that shortcut" : "Another app is using that shortcut",
-                        subtitle: "Pick a different one", symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow
+                        hint: "Pick a different one", symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow
                     ) { EmptyView() }
                 }
                 shortcut("Run the selected result", ["↩"])

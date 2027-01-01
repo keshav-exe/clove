@@ -10,6 +10,9 @@ struct KeyChord: Equatable, Codable, Hashable, Sendable {
     /// One key away from ⌥Space, which Alfred and others often already have.
     static let defaultSearch = KeyChord(keyCode: 49, modifiers: [.option, .shift])
 
+    /// macOS's own ⌘` with ⇧: next window there, next window beside you here.
+    static let defaultSnap = KeyChord(keyCode: 50, modifiers: [.command, .shift])
+
     var displayString: String {
         modifiers.symbols + keyName
     }

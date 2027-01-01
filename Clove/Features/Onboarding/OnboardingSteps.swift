@@ -63,11 +63,11 @@ struct PermissionsStep: View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(
                 title: "Allow what Clove needs",
-                message: "macOS asks before Clove can see your files or type into other apps. Allow what you'll use; you can change any of it later."
+                message: "Allow what you'll use. You can change it later."
             )
 
             VStack(spacing: 10) {
-                SettingCard(symbol: "folder", title: "Your folders", detail: "Desktop, Documents, and Downloads, so Storage can measure them.") {
+                SettingCard(symbol: "folder", title: "Your folders", detail: "Lets Storage measure them.") {
                     if access.folders || access.fullDisk {
                         StatusPill(text: "Allowed").arrives()
                     } else {
@@ -80,7 +80,7 @@ struct PermissionsStep: View {
                     }
                 }
 
-                SettingCard(symbol: "hand.raised", title: "Accessibility", detail: "So Clove can type a skill into your editor.") {
+                SettingCard(symbol: "hand.raised", title: "Accessibility", detail: "Types skills into your editor and moves windows.") {
                     if access.accessibility {
                         StatusPill(text: "Allowed").arrives()
                     } else {
@@ -92,7 +92,7 @@ struct PermissionsStep: View {
                     }
                 }
 
-                SettingCard(symbol: "lock.shield", title: "Full Disk Access", detail: "Optional. Lets Storage see the Trash and your Library.") {
+                SettingCard(symbol: "lock.shield", title: "Full Disk Access", detail: "Optional. Lets Storage see the Trash and Library.") {
                     if access.fullDisk {
                         StatusPill(text: "Allowed").arrives()
                     } else {
@@ -168,26 +168,25 @@ struct PlacementStep: View {
         @Bindable var settings = model.settings
         let rivals = neighbors.filter { !$0.playsAlong }
         let partners = neighbors.filter(\.playsAlong)
-        let place = NotchGeometry.hasHardwareNotch ? "notch" : "top of the screen"
 
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(
                 title: "Where Clove lives",
-                message: "In the \(place), Clove shows your agents at work and tells you when they're done. In the menu bar, it waits behind an icon until you ask."
+                message: "You can switch any time in Settings."
             )
 
             VStack(spacing: 10) {
                 ModeCard(
                     mode: .notch,
                     symbol: "rectangle.topthird.inset.filled",
-                    detail: "Hover to peek, click to search. Grows for a moment when an agent finishes.",
+                    detail: "Hover to peek, click to search. Tells you when agents finish.",
                     isPicked: settings.accessMode == .notch,
                     isSuggested: rivals.isEmpty
                 ) { settings.accessMode = .notch }
                 ModeCard(
                     mode: .menuBar,
                     symbol: "menubar.rectangle",
-                    detail: "An icon with a panel under it. Leaves the notch to other apps.",
+                    detail: "An icon with a panel under it.",
                     isPicked: settings.accessMode == .menuBar,
                     isSuggested: !rivals.isEmpty
                 ) { settings.accessMode = .menuBar }
@@ -212,11 +211,6 @@ struct PlacementStep: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 16)
             }
-
-            Text("You can switch any time in Settings, General.")
-                .font(.callout)
-                .foregroundStyle(Palette.inkTertiary)
-                .padding(.top, 12)
         }
         .task {
             neighbors = await Task.detached { NotchNeighbors.installed() }.value
@@ -295,12 +289,12 @@ struct ShortcutStep: View {
             StepHeader(
                 title: "One shortcut away",
                 message: settings.accessMode == .notch
-                    ? "From any app, the shortcut opens the notch on search. So does a click; a hover just peeks."
-                    : "From any app, the shortcut opens Clove's panel under its menu bar icon."
+                    ? "Opens search from any app."
+                    : "Opens Clove's panel from any app."
             )
 
             VStack(spacing: 10) {
-                SettingCard(symbol: "command", title: "Panel shortcut", detail: "Works in every app.") {
+                SettingCard(symbol: "command", title: "Panel shortcut", detail: "Click to change it.") {
                     KeyRecorderView(chord: $settings.hotKey)
                         .disabled(!settings.hotKeyEnabled)
                 }
@@ -340,7 +334,7 @@ struct ShotputStep: View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(
                 title: "Shotput, built in",
-                message: "Shotput is our screenshot app. With both installed, it moves into \(place) as a tab: capture from there, see what you've pinned, and drag files onto the notch to keep them close."
+                message: "Our screenshot app. Your captures and pins get a tab in \(place)."
             )
 
             HStack(spacing: 14) {
@@ -356,8 +350,8 @@ struct ShotputStep: View {
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Palette.ink)
                     Text(bridge.isInstalled
-                        ? "Installed. Its tab sits after Clove's own."
-                        : "Install it any time and its tab turns up on its own.")
+                        ? "Installed"
+                        : "Its tab turns up once it's installed.")
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -373,11 +367,6 @@ struct ShotputStep: View {
             }
             .padding(14)
             .onboardingCard()
-
-            Text("You can change this any time in Settings, General.")
-                .font(.callout)
-                .foregroundStyle(Palette.inkTertiary)
-                .padding(.top, 12)
         }
         .onAppear { bridge.refreshInstall() }
         // Installed from the website while this page is open.
@@ -399,16 +388,16 @@ struct ReadyStep: View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(
                 title: "Almost ready",
-                message: "Choose how Clove runs. Start Clove and it looks through your agents' folders and measures your disk."
+                message: "Choose how Clove runs."
             )
 
             VStack(spacing: 10) {
-                SettingCard(symbol: "power", title: "Open at login", detail: "Clove is there whenever your Mac starts.") {
+                SettingCard(symbol: "power", title: "Open at login", detail: "There whenever your Mac starts.") {
                     Toggle("Open at login", isOn: $launch.isEnabled)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
-                SettingCard(symbol: "arrow.down.circle", title: "Install updates automatically", detail: "Downloads in the background, installs when Clove quits.") {
+                SettingCard(symbol: "arrow.down.circle", title: "Install updates automatically", detail: "Installs when Clove quits.") {
                     Toggle("Install updates automatically", isOn: Binding(
                         get: { updates.isAutomatic },
                         set: { updates.isAutomatic = $0 }

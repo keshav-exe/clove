@@ -234,7 +234,7 @@ private struct PreviewNowSection: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 6)
             if isServer {
-                Text("Open")
+                Image(systemName: "arrow.up.right")
                     .font(.system(size: 11.5, weight: .semibold))
                     .padding(.horizontal, 10)
                     .frame(height: 24)

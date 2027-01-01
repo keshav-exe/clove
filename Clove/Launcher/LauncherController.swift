@@ -66,8 +66,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     private func makePanel(_ launcher: LauncherModel) -> LauncherPanel {
         let panel = LauncherPanel()
         let root = LauncherView(launcher: launcher)
-            .glassEffect(.regular, in: .rect(cornerRadius: LauncherView.radius, style: .continuous))
-            .clipShape(.rect(cornerRadius: LauncherView.radius, style: .continuous))
+            .liquidGlass(radius: LauncherView.radius)
         let host = NSHostingView(rootView: root)
         host.safeAreaRegions = []
         host.sizingOptions = []
@@ -179,6 +178,7 @@ private final class LauncherPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = true
         animationBehavior = .none
+        appearance = NSAppearance(named: .darkAqua)
         title = "Clove Search"
     }
 }

@@ -30,7 +30,7 @@ struct LibraryGroups: View {
             }
         } content: {
             if groups.isEmpty {
-                Text("Put skills you use together in a group, then copy them all in one go.")
+                Text("Group skills you use together to copy them in one go.")
                     .prose(13)
                     .foregroundStyle(Palette.inkSecondary)
                     .cardRow()

@@ -179,24 +179,24 @@ final class LauncherModel {
 
     private func makeItems() -> [LauncherItem] {
         let pages = ClovePage.all.map {
-            LauncherItem(id: "page:\($0.title)", title: $0.title, detail: "Open in Clove", symbol: $0.symbol, keywords: $0.keywords, action: .page($0.destination))
+            LauncherItem(id: "page:\($0.title)", title: $0.title, symbol: $0.symbol, keywords: $0.keywords, action: .page($0.destination))
         }
         let care: [LauncherItem] = [
-            (CareShortcut.emptyTrash, "Permanently deletes what's in the Trash", ["bin", "delete"]),
-            (.clearCaches, "Moves app caches to the Trash", ["clean", "space"]),
-            (.flushDNS, "Helps when a site won't load. Asks for your password", ["network", "internet"]),
-            (.refreshThumbnails, "Rebuilds previews and icons that look wrong", ["quicklook", "icons"]),
-        ].map { shortcut, detail, keywords in
-            LauncherItem(id: "care:\(shortcut.rawValue)", title: shortcut.title, detail: detail, symbol: shortcut.symbol, keywords: keywords, action: .care(shortcut))
+            (CareShortcut.emptyTrash, ["bin", "delete"]),
+            (.clearCaches, ["clean", "space"]),
+            (.flushDNS, ["network", "internet"]),
+            (.refreshThumbnails, ["quicklook", "icons"]),
+        ].map { shortcut, keywords in
+            LauncherItem(id: "care:\(shortcut.rawValue)", title: shortcut.title, symbol: shortcut.symbol, keywords: keywords, action: .care(shortcut))
         }
         let hidden = iconsAreHidden()
         let commands = LauncherCommand.allCases.filter { $0 != .toggleIcons || hidden != nil }.map {
-            LauncherItem(id: "command:\($0.rawValue)", title: $0.title(iconsAreHidden: hidden ?? false), detail: $0.detail, symbol: $0.symbol, keywords: $0.keywords, action: .command($0))
+            LauncherItem(id: "command:\($0.rawValue)", title: $0.title(iconsAreHidden: hidden ?? false), symbol: $0.symbol, keywords: $0.keywords, action: .command($0))
         }
         let groups = model.allGroups.compactMap { name -> LauncherItem? in
             let count = model.skills(inGroup: name).count
             guard count > 0 else { return nil }
-            return LauncherItem(id: "group:\(name)", title: name, detail: "Insert \(count) skill\(count == 1 ? "" : "s")", symbol: "folder", keywords: ["group"], action: .group(name))
+            return LauncherItem(id: "group:\(name)", title: name, detail: "\(count) skill\(count == 1 ? "" : "s")", symbol: "folder", keywords: ["group"], action: .group(name))
         }
         return pages + care + commands + groups
     }

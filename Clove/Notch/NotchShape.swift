@@ -9,16 +9,23 @@ struct NotchShape: Shape {
     var bottomRadius: CGFloat
     /// The floating island: a rounded rectangle, no shoulders.
     var isFloating = false
+    /// How much of its rect to draw, hung from the top centre; nil for all of
+    /// it. The island grows by animating this inside a canvas that never
+    /// changes, so every layer drawn with it is the same outline on every
+    /// frame, and nothing is laid out again on the way.
+    var hanging: CGSize?
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(topRadius, bottomRadius) }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(topRadius, bottomRadius), AnimatablePair(hanging?.width ?? 0, hanging?.height ?? 0)) }
         set {
-            topRadius = newValue.first
-            bottomRadius = newValue.second
+            topRadius = newValue.first.first
+            bottomRadius = newValue.first.second
+            if hanging != nil { hanging = CGSize(width: newValue.second.first, height: newValue.second.second) }
         }
     }
 
-    func path(in rect: CGRect) -> Path {
+    func path(in bounds: CGRect) -> Path {
+        let rect = hanging.map { CGRect(x: bounds.midX - $0.width / 2, y: bounds.minY, width: max($0.width, 0), height: max($0.height, 0)) } ?? bounds
         if isFloating {
             return RoundedRectangle(cornerRadius: min(bottomRadius, rect.height / 2, rect.width / 2), style: .continuous).path(in: rect)
         }

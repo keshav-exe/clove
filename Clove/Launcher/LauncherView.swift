@@ -6,7 +6,7 @@ struct LauncherView: View {
     static let barHeight: CGFloat = 58
     static let rowHeight: CGFloat = 46
     static let listPadding: CGFloat = 8
-    static let radius: CGFloat = 18
+    static let radius: CGFloat = 24
 
     @Bindable var launcher: LauncherModel
     @FocusState private var isFocused: Bool
@@ -23,7 +23,7 @@ struct LauncherView: View {
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                TextField("Search skills, tools and actions", text: $launcher.query)
+                TextField("Search", text: $launcher.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 21))
                     .focused($isFocused)
@@ -67,6 +67,7 @@ private struct LauncherRow: View {
 
     var body: some View {
         let isArmed = launcher.armed == item.id
+        let detail = launcher.detail(for: item)
         HStack(spacing: 12) {
             Group {
                 if launcher.busy == item.id {
@@ -82,9 +83,11 @@ private struct LauncherRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title)
                     .prose(14, .medium)
-                Text(launcher.detail(for: item))
-                    .prose(11.5)
-                    .foregroundStyle(isArmed ? AnyShapeStyle(Palette.Vivid.red) : AnyShapeStyle(.secondary))
+                if !detail.isEmpty {
+                    Text(detail)
+                        .prose(11.5)
+                        .foregroundStyle(isArmed ? AnyShapeStyle(Palette.Vivid.red) : AnyShapeStyle(.secondary))
+                }
             }
             .lineLimit(1)
 

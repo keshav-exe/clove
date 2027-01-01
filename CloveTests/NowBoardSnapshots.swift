@@ -86,7 +86,7 @@ struct NowBoardSnapshots {
             // The window server cannot composite glass offscreen. Render
             // the real contrast layer directly over each backdrop instead.
             IslandShadow(shape: shape, opacity: 0.32, radius: 22, y: 10)
-            IslandTint(shape: shape, tint: light ? 0 : 1)
+            LiquidGlass(shape: shape, tint: light ? 0 : 1, camera: CGSize(width: 190, height: 32))
                 .overlay(alignment: .bottom) {
                     IslandGlow(colors: sessions.first?.glowColors ?? LiveIslandGlow.resting, isCard: false)
                 }

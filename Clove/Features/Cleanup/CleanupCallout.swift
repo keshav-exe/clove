@@ -15,7 +15,7 @@ struct CleanupCallout: View {
             HStack(spacing: Metrics.spacingL) {
                 Headline(
                     value: "\(tokens.formatted()) tokens",
-                    detail: "loaded in every session for the \(selected.count) of \(candidates.count) selected below."
+                    detail: "in every agent session · \(selected.count) of \(candidates.count) selected"
                 )
                 if isRemoving { Loader() }
                 Button("Move \(selected.count) to Trash", action: remove)

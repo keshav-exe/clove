@@ -9,7 +9,7 @@ struct PrivacySettingsPane: View {
     var body: some View {
         SettingsPage {
             Section {
-                SettingsRow(title: "Accessibility", subtitle: "Lets Clove paste a skill into the app you were using", symbol: "accessibility", tint: Palette.Vivid.blue) {
+                SettingsRow(title: "Accessibility", note: "Pastes skills, snaps windows, tucks icons", symbol: "accessibility", tint: Palette.Vivid.blue) {
                     if accessibility {
                         StatusBadge(text: "Allowed")
                     } else {
@@ -17,24 +17,22 @@ struct PrivacySettingsPane: View {
                     }
                 }
             } header: {
-                Text("Permissions")
-            } footer: {
-                Text("Without it, Clove copies the skill and you paste it yourself. Everything else works the same.")
-                    .settingsFooter()
-            }
-
-            Section("Clove's Promise") {
-                ForEach(PrivacyPromise.all) { promise in
-                    SettingsLabel(title: promise.title, subtitle: promise.detail, symbol: promise.symbolName, tint: Palette.Vivid.green)
-                        .padding(.vertical, 2)
-                }
+                SettingsHeader(title: "Permissions", info: "Without it, Clove copies a skill and you paste it yourself, and it can't move windows or menu bar icons.")
             }
 
             Section {
-                SettingsRow(title: "Your groups", subtitle: "Saved in one file on this Mac", symbol: "doc.fill", tint: Color(white: 0.45)) {
+                ForEach(PrivacyPromise.all) { promise in
+                    SettingsLabel(title: promise.title, hint: promise.detail, symbol: promise.symbolName, tint: Palette.Vivid.green)
+                }
+            } header: {
+                SettingsHeader(title: "Clove's Promise", info: PrivacyPromise.connections)
+            }
+
+            Section {
+                SettingsRow(title: "Your groups", hint: "Saved in one file on this Mac", symbol: "doc.fill", tint: Color(white: 0.45)) {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.tagsFileURL]) }
                 }
-                SettingsRow(title: "Delete all groups", subtitle: "Your SKILL.md files stay as they are", symbol: "trash.fill", tint: Palette.Vivid.red) {
+                SettingsRow(title: "Delete all groups", hint: "Your SKILL.md files stay as they are", symbol: "trash.fill", tint: Palette.Vivid.red) {
                     Button("Delete…", role: .destructive) { isConfirmingReset = true }
                 }
             } header: {

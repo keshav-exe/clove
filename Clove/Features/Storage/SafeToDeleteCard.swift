@@ -35,7 +35,8 @@ private struct SafeToDeleteRow: View {
 
     var body: some View {
         HStack(spacing: Metrics.spacingM) {
-            RowLabel(title: finding.spot.title, detail: "\(finding.spot.what) \(finding.spot.after)", wraps: true)
+            RowLabel(title: finding.spot.title, detail: finding.spot.what, wraps: true)
+                .help(finding.spot.after)
             RowValue(text: StorageFormat.gb(finding.bytes))
             if storage.clearingSpot == finding.id {
                 Loader().frame(width: 64)

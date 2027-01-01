@@ -15,7 +15,7 @@ struct MenuBarSettingsPane: View {
                 if settings.accessMode == .notch {
                     SettingsToggle(
                         title: "Show Clove in the menu bar",
-                        subtitle: "Click it for a menu with search and your tools",
+                        hint: "Click it for a menu with search and your tools",
                         symbol: "menubar.arrow.down.rectangle", tint: Palette.Vivid.blue,
                         isOn: $settings.menuBarIcon
                     )
@@ -26,7 +26,7 @@ struct MenuBarSettingsPane: View {
                             Text(stat.title).tag(stat)
                         }
                     } label: {
-                        SettingsLabel(title: "Next to the icon", subtitle: "A number you can check at a glance", symbol: "number", tint: Color(white: 0.45))
+                        SettingsLabel(title: "Next to the icon", hint: "A number you can check at a glance", symbol: "number", tint: Color(white: 0.45))
                     }
                 }
             } header: {
@@ -34,64 +34,43 @@ struct MenuBarSettingsPane: View {
             }
 
             Section {
-                MenuBarPreview(shortcuts: settings.menuBarShortcuts, hidesIcons: settings.menuBarHidesIcons)
-                    .padding(.vertical, 4)
                 SettingsToggle(
-                    title: "Hide icons behind an arrow",
-                    subtitle: "Click the arrow to show more or show less",
+                    title: "Tuck icons behind an arrow",
+                    hint: "Click the arrow, or any empty part of the menu bar, to see them",
                     symbol: "chevron.left", tint: Palette.Vivid.blue,
                     isOn: $settings.menuBarHidesIcons
                 )
                 if settings.menuBarHidesIcons {
-                    Picker(selection: $settings.menuBarReveal) {
-                        ForEach(MenuBarReveal.allCases) { choice in
-                            Text(choice.title).tag(choice)
-                        }
-                    } label: {
-                        SettingsLabel(title: "Peek by", subtitle: "They tuck away when you leave the menu bar", symbol: "eye", tint: Palette.Vivid.violet)
-                    }
-                    Picker(selection: $settings.menuBarAutoHide) {
-                        ForEach(MenuBarAutoHide.allCases) { choice in
-                            Text(choice.title).tag(choice)
-                        }
-                    } label: {
-                        SettingsLabel(title: "After clicking the arrow, hide again", subtitle: "Waits while your pointer is in the menu bar", symbol: "timer", tint: Color(white: 0.45))
-                    }
+                    MenuBarBoardView()
                     if let problem = status.problem {
-                        SettingsRow(title: problem.title, subtitle: problem.advice, symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow) { EmptyView() }
+                        SettingsRow(title: problem.title, note: problem.advice, symbol: "exclamationmark.triangle.fill", tint: Palette.Vivid.yellow) { EmptyView() }
                     }
                 }
             } header: {
-                Text("Hidden Icons")
-            } footer: {
-                Text("Hold ⌘ and drag an icon to the left of the divider to hide it. Turn this off or quit Clove and every icon comes back.")
-                    .settingsFooter()
+                SettingsHeader(title: "Your Icons", info: "Click the arrow, or any empty part of the menu bar, to see tucked icons. They tuck away again on their own. Turn this off or quit Clove and every icon comes back.")
             }
 
             if LiveActivities.areInMenuBar {
                 Section {
                     SettingsToggle(
                         title: "Now Playing in the notch",
-                        subtitle: "The song or video, with play and skip, on the Now board",
+                        hint: "The song or video, with play and skip, on the Now board",
                         symbol: "play.circle", tint: Palette.Vivid.pink,
                         isOn: settings.sectionBinding(.playing)
                     )
                     SettingsRow(
                         title: "Hide it from the menu bar",
-                        subtitle: "In System Settings, scroll to Live Activities and turn off Now Playing",
+                        note: "Live Activities › Now Playing",
                         symbol: "menubar.rectangle", tint: Color(white: 0.45)
                     ) {
                         HStack(spacing: 10) {
                             if hidesNowPlaying { StatusBadge(text: "Hidden") }
-                            Button("Open System Settings…") { LiveActivities.openSettings() }
+                            Button("System Settings…") { LiveActivities.openSettings() }
                                 .controlSize(.small)
                         }
                     }
                 } header: {
-                    Text("Live Activities")
-                } footer: {
-                    Text("macOS draws these pills itself and only lets System Settings turn them off. You do it once. Other apps' Live Activities are listed there too.")
-                        .settingsFooter()
+                    SettingsHeader(title: "Live Activities", info: "macOS draws these pills itself, and only System Settings can turn them off. You do it once.")
                 }
                 .onAppear { hidesNowPlaying = LiveActivities.isNowPlayingHidden() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -102,79 +81,133 @@ struct MenuBarSettingsPane: View {
             Section {
                 ReorderableRows(items: settings.menuBarShortcutOrder) { shortcut in
                     Toggle(isOn: settings.menuBarShortcutBinding(shortcut)) {
-                        SettingsLabel(title: shortcut.title, subtitle: shortcut.detail(tabs: tabs), symbol: shortcut.symbol, tint: shortcut.tint)
+                        SettingsLabel(title: shortcut.title, hint: shortcut.detail(tabs: tabs), symbol: shortcut.symbol, tint: shortcut.tint)
                     }
                     .toggleStyle(.switch)
                     .controlSize(.small)
                 }
             } header: {
-                Text("Shortcuts")
-            } footer: {
-                Text("Each one gets its own icon, and a place at the top of Clove's menu. Drag to reorder them.")
-                    .settingsFooter()
+                SettingsHeader(title: "Shortcuts", info: "Each one gets its own icon, and a place at the top of Clove's menu.")
             }
         }
     }
 }
 
-/// The right end of the menu bar as it will look: hidden and shown when the
-/// arrow is on, or one plain strip.
-struct MenuBarPreview: View {
-    let shortcuts: [MenuBarShortcut]
-    let hidesIcons: Bool
-
-    /// Stand-ins for other apps' icons.
-    private static let others = ["cloud", "paperplane", "bell", "camera"]
+/// Your own icons, in two rows: the ones you always see, and the ones behind
+/// the arrow. Click one to send it to the other row.
+struct MenuBarBoardView: View {
+    private let board = MenuBarBoard.shared
+    @State private var isAllowed = AccessibilityAccess.isGranted
 
     var body: some View {
-        VStack(spacing: 8) {
-            if hidesIcons {
-                strip(caption: "Show less", showsOthers: false)
-            }
-            strip(caption: hidesIcons ? "Show more" : nil, showsOthers: true)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement()
-        .accessibilityLabel(label)
-    }
-
-    private var label: String {
-        let tools = shortcuts.isEmpty ? "no Clove shortcuts" : shortcuts.map(\.title).joined(separator: ", ")
-        return "Preview: \(tools)" + (hidesIcons ? ", with an arrow that hides other icons" : "")
-    }
-
-    private func strip(caption: String?, showsOthers: Bool) -> some View {
-        HStack(spacing: 13) {
-            if let caption {
-                Text(caption)
-                    .metaLabel()
-                    .foregroundStyle(Palette.inkSecondary)
-            }
-            Spacer(minLength: 0)
-            if showsOthers {
-                ForEach(Self.others, id: \.self) { symbol in
-                    Image(systemName: symbol).foregroundStyle(Palette.inkTertiary)
+        Group {
+            if isAllowed {
+                VStack(alignment: .leading, spacing: 14) {
+                    row("Always in view", symbol: "eye", icons: board.icons.filter { !$0.isTucked }, empty: "Click an icon below to bring it here")
+                    Divider()
+                    row("Behind the arrow", symbol: "chevron.left", icons: board.icons.filter(\.isTucked), empty: "Click an icon above to tuck it away")
+                    if let name = board.refused {
+                        Text("\(name) didn't move. Hold ⌘ and drag it across the line yourself.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 6)
+                .animation(.spring(response: 0.34, dampingFraction: 0.78), value: board.icons.map(\.isTucked))
+            } else {
+                SettingsRow(
+                    title: "Pick icons with a click",
+                    note: "Or hold ⌘ and drag them past the line",
+                    symbol: "hand.raised.fill", tint: Palette.Vivid.yellow
+                ) {
+                    Button("Allow…") {
+                        AccessibilityAccess.requestPrompt()
+                        AccessibilityAccess.openSettings()
+                    }
+                    .controlSize(.small)
                 }
             }
-            if hidesIcons {
-                if showsOthers {
-                    Image(systemName: "line.diagonal").foregroundStyle(Palette.inkTertiary)
-                }
-                Image(systemName: showsOthers ? "chevron.right" : "chevron.left")
-                    .foregroundStyle(Palette.accent)
-            }
-            ForEach(shortcuts) { shortcut in
-                Image(systemName: shortcut.symbol)
-            }
-            Image(systemName: "wifi")
-            Image(systemName: "switch.2")
-            Text("9:41").prose(12, .medium)
         }
-        .prose(12, .medium)
-        .foregroundStyle(Palette.ink)
-        .lineLimit(1)
-        .padding(.horizontal, 12)
-        .frame(height: 28)
-        .background(Palette.surfaceSunken, in: .rect(cornerRadius: Metrics.controlRadius, style: .continuous))
+        .onAppear { board.open() }
+        .onDisappear { board.close() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            isAllowed = AccessibilityAccess.isGranted
+            board.refreshSoon()
+        }
+    }
+
+    private func row(_ title: String, symbol: String, icons: [MenuBarIcon], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title)
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            if icons.isEmpty {
+                // An empty slot, the size of the icon that would fill it.
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .overlay {
+                        if board.hasLoaded {
+                            Image(systemName: "plus").foregroundStyle(.tertiary)
+                        } else {
+                            Loader()
+                        }
+                    }
+                    .frame(width: 74, height: 58)
+                    .help(empty)
+                    .accessibilityElement()
+                    .accessibilityLabel(board.hasLoaded ? empty : "Looking at your menu bar")
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 6)], alignment: .leading, spacing: 6) {
+                    ForEach(icons) { icon in
+                        MenuBarIconTile(icon: icon, isMoving: board.moving == icon.id) { board.toggle(icon) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct MenuBarIconTile: View {
+    let icon: MenuBarIcon
+    let isMoving: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(nsImage: NSRunningApplication(processIdentifier: icon.pid)?.icon ?? NSImage())
+                    .resizable()
+                    .frame(width: 28, height: 28)
+                Text(icon.name)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 58)
+            .padding(.horizontal, 4)
+            .background(Color.primary.opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: 10, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if isHovered {
+                    Image(systemName: icon.isTucked ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white, Palette.accent)
+                        .padding(4)
+                }
+            }
+            .opacity(isMoving ? 0.4 : 1)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: isHovered)
+        .help(icon.isTucked ? "Keep \(icon.name) in view" : "Tuck \(icon.name) away")
+        .accessibilityLabel(icon.name)
+        .accessibilityHint(icon.isTucked ? "Keeps it in view" : "Tucks it behind the arrow")
     }
 }

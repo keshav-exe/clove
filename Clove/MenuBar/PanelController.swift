@@ -28,8 +28,7 @@ final class PanelController {
             .environment(\.closePanel, ClosePanelAction { [weak self] in
                 self?.hide()
             })
-            .glassEffect(.regular, in: .rect(cornerRadius: Metrics.panelRadius))
-            .clipShape(.rect(cornerRadius: Metrics.panelRadius))
+            .liquidGlass(radius: Metrics.panelRadius)
 
         let hosting = NSHostingView(rootView: root)
         hosting.safeAreaRegions = []
@@ -38,6 +37,7 @@ final class PanelController {
         hosting.layer?.cornerCurve = .continuous
         hosting.layer?.masksToBounds = true
         panel.contentView = hosting
+        panel.appearance = NSAppearance(named: .darkAqua)
         panel.setContentSize(MenuBarPanel.size)
 
         let router = PanelKeyRouter(model: model, panel: panel)

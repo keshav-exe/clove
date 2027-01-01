@@ -25,20 +25,20 @@ struct GeneralSettingsPane: View {
                     }
                 }
                 .padding(.vertical, 6)
+                GestureStrip(gestures: isNotch
+                    ? (settings.notchOpensOnHover ? [.peek] : []) + [.search, .more]
+                    : [.menu])
                 if isNotch, !rivals.isEmpty {
                     SettingsRow(
                         title: "\(NotchNeighbors.list(rivals)) also \(rivals.count == 1 ? "uses" : "use") the notch",
-                        subtitle: "You might see both at once. Choose Menu Bar to stay out of the way.",
+                        note: "Pick Menu Bar to keep them apart",
                         symbol: "rectangle.on.rectangle", tint: Palette.Vivid.yellow
                     ) { EmptyView() }
                 }
             } header: {
-                Text("Where Clove Lives")
-            } footer: {
-                Text(isNotch
-                    ? "Hover the notch to see what's going on. Click it or press your shortcut to search, and right-click it for everything else. On screens without a notch, Clove sits in the menu bar as a small island that appears when something's happening."
-                    : "Click the icon for Clove's menu, or press your shortcut to open the panel. Updates from your agents only show in the notch.")
-                    .settingsFooter()
+                SettingsHeader(title: "Where Clove Lives", info: isNotch
+                    ? "On screens without a notch, Clove is a small island in the menu bar that appears when something's happening."
+                    : "Updates from your agents only show in the notch.")
             }
 
             if isNotch {
@@ -51,14 +51,14 @@ struct GeneralSettingsPane: View {
                         } label: {
                             SettingsLabel(
                                 title: "Show on",
-                                subtitle: "Screens without a notch show it in the menu bar",
+                                hint: "Screens without a notch show it in the menu bar",
                                 symbol: "display.2", tint: Palette.Vivid.blue
                             )
                         }
                     }
-                    SettingsToggle(title: "Show working agents", subtitle: "Their app's icon sits beside the notch while they work", symbol: "sparkles", tint: Palette.Vivid.violet, isOn: $settings.notchShowsAgents)
+                    SettingsToggle(title: "Show working agents", hint: "Their app's icon sits beside the notch while they work", symbol: "sparkles", tint: Palette.Vivid.violet, isOn: $settings.notchShowsAgents)
                     if settings.notchShowsAgents {
-                        SettingsRow(title: "Working indicator", subtitle: "Next to the notch while an agent works", symbol: "waveform", tint: Palette.Vivid.green) {
+                        SettingsRow(title: "Working indicator", hint: "Next to the notch while an agent works", symbol: "waveform", tint: Palette.Vivid.green) {
                             HStack(spacing: 6) {
                                 ForEach(AgentMark.allCases) { mark in
                                     AgentMarkChoice(mark: mark, isPicked: settings.agentMark == mark) {
@@ -68,10 +68,10 @@ struct GeneralSettingsPane: View {
                             }
                         }
                     }
-                    SettingsToggle(title: "Open on hover", subtitle: "Opens when your pointer reaches it and closes when you move away", symbol: "cursorarrow.rays", tint: Palette.Vivid.blue, isOn: $settings.notchOpensOnHover)
-                    SettingsToggle(title: "Liquid Glass", subtitle: "See your desktop through the open notch. Off, it's solid black.", symbol: "circle.lefthalf.filled", tint: Palette.Vivid.cyan, isOn: $settings.notchGlass)
+                    SettingsToggle(title: "Open on hover", hint: "Opens when your pointer reaches it and closes when you move away", symbol: "cursorarrow.rays", tint: Palette.Vivid.blue, isOn: $settings.notchOpensOnHover)
+                    SettingsToggle(title: "Liquid Glass", hint: "See your desktop through the open notch. Off, it's solid black.", symbol: "circle.lefthalf.filled", tint: Palette.Vivid.cyan, isOn: $settings.notchGlass)
                     if settings.notchGlass {
-                        SettingsToggle(title: "Match macOS", subtitle: "Uses Clear or Tinted from Appearance settings", symbol: "apple.logo", tint: Color(white: 0.45), isOn: $settings.notchGlassFollowsSystem)
+                        SettingsToggle(title: "Match macOS", hint: "Uses Clear or Tinted from Appearance settings", symbol: "apple.logo", tint: Color(white: 0.45), isOn: $settings.notchGlassFollowsSystem)
                         if !settings.notchGlassFollowsSystem {
                             SettingsRow(title: "Tint", symbol: "drop.halffull", tint: Palette.Vivid.cyan) {
                                 // Laid out like the slider in Appearance settings: clear on the left, tinted on the right.
@@ -102,11 +102,11 @@ struct GeneralSettingsPane: View {
                 }
 
                 Section("Expand the Notch When") {
-                    SettingsToggle(title: "An agent starts a task", subtitle: "Shows what it's working on for a few seconds", symbol: "sparkles", tint: Palette.Vivid.violet, isOn: $settings.notchAgentStartMoments)
-                    SettingsToggle(title: "An agent finishes or needs you", subtitle: "Including questions and errors", symbol: "checkmark", tint: Palette.Vivid.green, isOn: $settings.notchAgentMoments)
+                    SettingsToggle(title: "An agent starts a task", hint: "Shows what it's working on for a few seconds", symbol: "sparkles", tint: Palette.Vivid.violet, isOn: $settings.notchAgentStartMoments)
+                    SettingsToggle(title: "An agent finishes or needs you", hint: "Including questions and errors", symbol: "checkmark", tint: Palette.Vivid.green, isOn: $settings.notchAgentMoments)
                     SettingsToggle(title: "A dev server starts or stops", symbol: "globe", tint: Palette.Vivid.blue, isOn: $settings.notchServerMoments)
                     SettingsToggle(title: "The disk is nearly full", symbol: "internaldrive.fill", tint: Palette.Vivid.orange, isOn: $settings.notchStorageMoments)
-                    SettingsToggle(title: "A plan limit is nearly used up", subtitle: settings.showsUsageLimits ? nil : "Turn on Plan limits in Now settings first", symbol: "gauge.with.dots.needle.100percent", tint: Palette.Vivid.red, isOn: $settings.notchLimitMoments)
+                    SettingsToggle(title: "A plan limit is nearly used up", note: settings.showsUsageLimits ? nil : "Needs Plan limits, in Now", symbol: "gauge.with.dots.needle.100percent", tint: Palette.Vivid.red, isOn: $settings.notchLimitMoments)
                         .disabled(!settings.showsUsageLimits)
                 }
             } else {
@@ -120,7 +120,7 @@ struct GeneralSettingsPane: View {
                     .padding(.vertical, 2)
                 ReorderableRows(items: settings.blockOrderBinding) { block in
                     Toggle(isOn: settings.blockBinding(block)) {
-                        SettingsLabel(title: block.title, subtitle: block.detail, symbol: block.symbol, tint: block.tint)
+                        SettingsLabel(title: block.title, hint: block.detail, symbol: block.symbol, tint: block.tint)
                     }
                     .toggleStyle(.switch)
                     .controlSize(.small)
@@ -129,29 +129,23 @@ struct GeneralSettingsPane: View {
                 }
             } header: {
                 Text("Tabs")
-            } footer: {
-                Text("Choose up to four. Drag to reorder them. ⌘1 to ⌘4 switch tabs in this order.")
-                    .settingsFooter()
             }
 
             Section {
                 if ShotputBridge.shared.isInstalled {
                     SettingsToggle(
                         title: "Shotput",
-                        subtitle: "Your pins and captures in a tab after Clove's own",
+                        hint: "Your pins and captures in a tab after Clove's own",
                         symbol: "camera.viewfinder", tint: Palette.Vivid.cyan,
                         isOn: $settings.shotputTab
                     )
                 } else {
-                    SettingsRow(title: "Shotput", subtitle: "Screenshots and pins, in a tab here once it's installed", symbol: "camera.viewfinder", tint: Palette.Vivid.cyan) {
+                    SettingsRow(title: "Shotput", hint: "Screenshots and pins, in a tab here once it's installed", symbol: "camera.viewfinder", tint: Palette.Vivid.cyan) {
                         Button("Get Shotput") { NSWorkspace.shared.open(ShotputBridge.website) }
                     }
                 }
             } header: {
-                Text("Extensions")
-            } footer: {
-                Text("Apps of ours move into Clove's island when both are installed, so the notch is one island instead of two taking turns. Drag files onto the notch to pin them in Shotput.")
-                    .settingsFooter()
+                SettingsHeader(title: "Extensions", info: "With Shotput installed, it moves into Clove's island as a tab. Drag files onto the notch to pin them.")
             }
 
             Section("App Icon") {
@@ -160,7 +154,7 @@ struct GeneralSettingsPane: View {
 
             Section {
                 SettingsToggle(title: "Launch at login", symbol: "power", tint: Palette.Vivid.green, isOn: $launch.isEnabled)
-                SettingsToggle(title: "Hide from the Dock when closed", subtitle: "Clove keeps running in the \(isNotch ? "notch" : "menu bar")", symbol: "dock.rectangle", tint: Color(white: 0.45), isOn: $settings.hideDockIcon)
+                SettingsToggle(title: "Hide from the Dock when closed", hint: "Clove keeps running in the \(isNotch ? "notch" : "menu bar")", symbol: "dock.rectangle", tint: Color(white: 0.45), isOn: $settings.hideDockIcon)
             } header: {
                 Text("Startup")
             }
@@ -168,12 +162,12 @@ struct GeneralSettingsPane: View {
             Section {
                 SettingsToggle(
                     title: "Move caches to the Trash first",
-                    subtitle: "You can restore them until you empty the Trash",
+                    hint: "You can restore them until you empty the Trash",
                     symbol: "trash.fill", tint: Color(white: 0.45),
                     isOn: Binding { model.storage.trashFirst } set: { model.storage.trashFirst = $0 }
                 )
                 if !model.storage.kept.isEmpty {
-                    SettingsRow(title: "Always kept", subtitle: "Clove won't suggest clearing these", symbol: "lock.fill", tint: Palette.Vivid.blue) {
+                    SettingsRow(title: "Always kept", hint: "Clove won't suggest clearing these", symbol: "lock.fill", tint: Palette.Vivid.blue) {
                         Text("\(model.storage.kept.count) folder\(model.storage.kept.count == 1 ? "" : "s")")
                             .foregroundStyle(.secondary)
                     }
@@ -186,6 +180,46 @@ struct GeneralSettingsPane: View {
             ShotputBridge.shared.refreshInstall()
             rivals = await Task.detached { NotchNeighbors.rivals() }.value
         }
+    }
+}
+
+/// What the pointer does, as pictures: hover, click, right-click.
+private struct GestureStrip: View {
+    enum Gesture: Hashable {
+        case peek, search, more, menu
+
+        var symbol: String {
+            switch self {
+            case .peek: "cursorarrow.motionlines"
+            case .search, .menu: "cursorarrow.click"
+            case .more: "contextualmenu.and.cursorarrow"
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .peek: "Hover to peek"
+            case .search: "Click to search"
+            case .more: "Right-click for more"
+            case .menu: "Click for the menu"
+            }
+        }
+    }
+
+    let gestures: [Gesture]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(gestures, id: \.self) { gesture in
+                HStack(spacing: 6) {
+                    Image(systemName: gesture.symbol).accessibilityHidden(true)
+                    Text(gesture.title)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
     }
 }
 

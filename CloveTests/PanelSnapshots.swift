@@ -67,7 +67,7 @@ struct PanelSnapshots {
         .frame(width: NotchModel.panelWidth)
         .padding(.horizontal, 10)
         .background {
-            IslandTint(shape: shape, tint: 0)
+            LiquidGlass(shape: shape, tint: 0, camera: CGSize(width: 190, height: 32))
                 .overlay(alignment: .bottom) { IslandGlow(colors: LiveIslandGlow.resting, isCard: false) }
         }
         .clipShape(shape)

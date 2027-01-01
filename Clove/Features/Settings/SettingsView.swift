@@ -23,6 +23,7 @@ struct SettingsView: View {
         case .general: GeneralSettingsPane()
         case .now: NowSettingsPane()
         case .menuBar: MenuBarSettingsPane()
+        case .windows: WindowsSettingsPane()
         case .sources: SourcesSettingsPane()
         case .shortcuts: ShortcutsSettingsPane()
         case .privacy: PrivacySettingsPane()
@@ -54,7 +55,11 @@ enum SettingsOpener {
     }
 
     static func openMenuBar() {
-        SettingsRouter.shared.pane = .menuBar
+        open(.menuBar)
+    }
+
+    static func open(_ pane: SettingsPane) {
+        SettingsRouter.shared.pane = pane
         WindowBridge.shared.showSettings()
     }
 }

@@ -1,31 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// How long to wait before the menu bar tucks its icons away again.
-enum MenuBarAutoHide: Int, CaseIterable, Identifiable, Sendable {
-    case never = 0
-    case fiveSeconds = 5
-    case tenSeconds = 10
-    case thirtySeconds = 30
-    case oneMinute = 60
-
-    var id: Int { rawValue }
-
-    var title: String {
-        switch self {
-        case .never: "Never"
-        case .fiveSeconds: "After 5 seconds"
-        case .tenSeconds: "After 10 seconds"
-        case .thirtySeconds: "After 30 seconds"
-        case .oneMinute: "After a minute"
-        }
-    }
-
-    var delay: Duration? {
-        self == .never ? nil : .seconds(rawValue)
-    }
-}
-
 /// The rules for hiding menu bar icons with nothing but wide status items.
 /// macOS lays icons out from the right; when they run out of room, everything
 /// from there leftwards is hidden. A wide separator uses the room up.
@@ -91,10 +66,11 @@ enum MenuBarHiding {
         return spacer > separator && spacer < arrow
     }
 
-    // MARK: - Peeking
+    // MARK: - Showing
 
-    /// How long after the pointer leaves the icons tuck away again.
-    static let peekLinger = Duration.milliseconds(500)
+    /// How long after the pointer leaves the icons tuck away again. Long
+    /// enough to come back for a second one.
+    static let linger = Duration.seconds(2)
     /// Room left for the notch, and what Clove shows beside it.
     static let notchMargin: CGFloat = 60
 

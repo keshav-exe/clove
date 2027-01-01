@@ -31,7 +31,7 @@ struct CleanupLeftoversCard: View {
                         Button("Undo", action: undo).padding(.trailing, Metrics.spacingL)
                     }
                 } else if items.isEmpty {
-                    line("No test browsers, npx installs, or old Claude Code versions on this Mac.")
+                    line("Nothing left behind")
                 } else {
                     let sorted = items.sorted { $0.bytes > $1.bytes }
                     ForEach(showsAll ? sorted : Array(sorted.prefix(Self.limit))) { LeftoverRow(cleanup: cleanup, item: $0) }

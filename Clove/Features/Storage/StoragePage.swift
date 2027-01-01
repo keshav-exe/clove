@@ -11,12 +11,12 @@ struct StoragePage: View {
             StorageOverview(storage: storage)
 
             if !storage.history.isEmpty {
-                Card(title: "Recently cleared", note: "Put anything back until you empty the Trash") {
+                Card(title: "Recently cleared") {
                     ForEach(storage.history) { HistoryRow(storage: storage, record: $0) }
                 }
             }
             if !storage.kept.isEmpty {
-                Card(title: "Always kept", note: "Never cleared or suggested") {
+                Card(title: "Always kept") {
                     ForEach(storage.kept, id: \.self) { KeptRow(storage: storage, path: $0) }
                 }
             }

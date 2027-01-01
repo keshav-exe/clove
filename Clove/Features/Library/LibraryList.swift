@@ -18,7 +18,7 @@ struct LibraryList: View {
         ListPage(selection: $model.librarySelection, order: results.map(\.id)) {
             PageHeader(
                 title: "Skills",
-                summary: "Everything your agents know how to do, in one place. Return copies a skill's reference, or drag one into a prompt."
+                info: "Press Return to copy a skill's reference, or drag it into a prompt."
             )
 
             if !model.catalog.isEmpty {
@@ -132,7 +132,7 @@ struct LibraryList: View {
             if !model.libraryQuery.isEmpty {
                 Text("No skills match “\(model.libraryQuery)”.")
             } else if currentGroup != nil {
-                Text("Nothing in this group yet. Choose Add Skills, or drag a skill onto the group.")
+                Text("Nothing here yet. Drag a skill onto the group, or choose Add Skills.")
             } else {
                 Text("No skills here.")
             }

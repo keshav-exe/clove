@@ -95,6 +95,23 @@ struct RowLabel: View {
     }
 }
 
+/// The symbol leading a row, in a column of its own so titles line up.
+struct RowSymbol: View {
+    let name: String
+
+    init(_ name: String) {
+        self.name = name
+    }
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: 14))
+            .foregroundStyle(Palette.inkSecondary)
+            .frame(width: 22)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A right-aligned number column, so sizes line up down a card.
 struct RowValue: View {
     let text: String

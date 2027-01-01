@@ -12,6 +12,8 @@ struct PanelSkillTable: NSViewRepresentable {
     var selectedIDs: Set<Skill.ID>
     var focusID: Skill.ID?
     var model: AppModel
+    /// Called as the list scrolls, with how much is hidden past each end.
+    var onScroll: (SoftEdges) -> Void = { _ in }
 
     func makeCoordinator() -> PanelSkillTableCoordinator {
         PanelSkillTableCoordinator(model: model)
@@ -52,12 +54,14 @@ struct PanelSkillTable: NSViewRepresentable {
 
         scroll.documentView = table
         context.coordinator.tableView = table
+        context.coordinator.watchScrolling(of: scroll)
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let coordinator = context.coordinator
         coordinator.model = model
+        coordinator.onScroll = onScroll
         let rowsChanged = coordinator.rows != rows
         coordinator.rows = rows
 
@@ -80,10 +84,33 @@ final class PanelSkillTableCoordinator: NSObject, NSTableViewDelegate, NSTableVi
     var rows: [PanelTableRow] = []
     weak var tableView: NSTableView?
 
+    var onScroll: (SoftEdges) -> Void = { _ in }
+
     private var isSyncing = false
+    private var edges = SoftEdges()
 
     init(model: AppModel) {
         self.model = model
+    }
+
+    func watchScrolling(of scroll: NSScrollView) {
+        scroll.contentView.postsBoundsChangedNotifications = true
+        scroll.documentView?.postsFrameChangedNotifications = true
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        center.addObserver(self, selector: #selector(scrolled), name: NSView.frameDidChangeNotification, object: scroll.documentView)
+    }
+
+    @objc private func scrolled() {
+        guard let table = tableView, let clip = table.enclosingScrollView?.contentView else { return }
+        let new = SoftEdges(above: clip.bounds.minY, below: table.frame.height - clip.bounds.maxY)
+        guard new != edges else { return }
+        edges = new
+        // Scrolling can happen inside a SwiftUI update, which can't change state.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            onScroll(edges)
+        }
     }
 
     func syncSelection(selectedIDs: Set<Skill.ID>, focusID: Skill.ID?, forceScroll: Bool) {
@@ -179,7 +206,7 @@ final class PanelSkillTableCoordinator: NSObject, NSTableViewDelegate, NSTableVi
 private enum PanelSkillTableMetrics {
     static let headerHeight: CGFloat = 28
     static let firstHeaderHeight: CGFloat = 21
-    static let skillHeight: CGFloat = 50
+    static let skillHeight: CGFloat = 34
 }
 
 private final class PanelNSTableView: NSTableView {

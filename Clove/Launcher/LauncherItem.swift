@@ -4,6 +4,9 @@ import Foundation
 enum LauncherCommand: String, CaseIterable, Sendable {
     case openPanel
     case toggleIcons
+    case snapNext
+    case arrangeWindows
+    case putWindowsBack
     case newSkill
     case settings
     case checkForUpdates
@@ -13,6 +16,9 @@ enum LauncherCommand: String, CaseIterable, Sendable {
         switch self {
         case .openPanel: "macwindow"
         case .toggleIcons: "menubar.rectangle"
+        case .snapNext: "rectangle.split.2x1"
+        case .arrangeWindows: "rectangle.3.group"
+        case .putWindowsBack: "arrow.uturn.backward"
         case .newSkill: "doc.badge.plus"
         case .settings: "gearshape"
         case .checkForUpdates: "arrow.down.circle"
@@ -20,21 +26,13 @@ enum LauncherCommand: String, CaseIterable, Sendable {
         }
     }
 
-    var detail: String {
-        switch self {
-        case .openPanel: "Skills, storage and what's running, at a glance"
-        case .toggleIcons: "The icons behind the menu bar arrow"
-        case .newSkill: "Write one in Clove"
-        case .settings: "Shortcuts, the notch and the menu bar"
-        case .checkForUpdates: "See if there's a newer Clove"
-        case .quit: "Closes the notch and menu bar too"
-        }
-    }
-
     var keywords: [String] {
         switch self {
         case .openPanel: ["notch"]
         case .toggleIcons: ["menu bar", "bartender"]
+        case .snapNext: ["split", "half", "side", "tile"]
+        case .arrangeWindows: ["tile", "grid", "all"]
+        case .putWindowsBack: ["undo", "restore"]
         case .newSkill: ["create", "write"]
         case .settings: ["preferences", "options"]
         case .checkForUpdates: ["version"]
@@ -46,6 +44,9 @@ enum LauncherCommand: String, CaseIterable, Sendable {
         switch self {
         case .openPanel: "Open Panel"
         case .toggleIcons: iconsAreHidden ? "Show Hidden Icons" : "Hide Menu Bar Icons"
+        case .snapNext: "Snap Next Window Beside"
+        case .arrangeWindows: "Arrange All Windows"
+        case .putWindowsBack: "Put Windows Back"
         case .newSkill: "New Skill"
         case .settings: "Settings"
         case .checkForUpdates: "Check for Updates"
@@ -67,7 +68,8 @@ struct LauncherItem: Identifiable, Sendable {
 
     let id: String
     let title: String
-    let detail: String
+    /// Only for what a title can't say, like what a skill does.
+    var detail = ""
     let symbol: String
     var keywords: [String] = []
     let action: Action

@@ -42,10 +42,27 @@ struct SettingsIcon: View {
 
 // MARK: - Rows
 
-/// A row's label: icon, title, and an optional line explaining it.
+/// A section's title, with the longer story behind an ⓘ.
+struct SettingsHeader: View {
+    let title: String
+    var info: String?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(title)
+            if let info { InfoButton(info) }
+        }
+    }
+}
+
+/// A row's label: icon and title. What it does is a tooltip; only what you
+/// must know before touching it is written out.
 struct SettingsLabel: View {
     let title: String
-    var subtitle: String?
+    /// Shown on hover, and read by VoiceOver.
+    var hint: String?
+    /// Always on screen: a warning, or something left for you to do.
+    var note: String?
     var symbol: String?
     var tint: Color = .gray
 
@@ -56,21 +73,24 @@ struct SettingsLabel: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                if let subtitle {
-                    Text(subtitle)
+                if let note {
+                    Text(note)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
+        .contentShape(.rect)
+        .hint(hint)
     }
 }
 
 /// A label on the left, anything on the right.
 struct SettingsRow<Trailing: View>: View {
     let title: String
-    var subtitle: String?
+    var hint: String?
+    var note: String?
     var symbol: String?
     var tint: Color = .gray
     @ViewBuilder let trailing: Trailing
@@ -79,7 +99,7 @@ struct SettingsRow<Trailing: View>: View {
         LabeledContent {
             trailing
         } label: {
-            SettingsLabel(title: title, subtitle: subtitle, symbol: symbol, tint: tint)
+            SettingsLabel(title: title, hint: hint, note: note, symbol: symbol, tint: tint)
         }
     }
 }
@@ -87,14 +107,15 @@ struct SettingsRow<Trailing: View>: View {
 /// An on/off setting, as a switch on the right.
 struct SettingsToggle: View {
     let title: String
-    var subtitle: String?
+    var hint: String?
+    var note: String?
     var symbol: String?
     var tint: Color = .gray
     @Binding var isOn: Bool
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            SettingsLabel(title: title, subtitle: subtitle, symbol: symbol, tint: tint)
+            SettingsLabel(title: title, hint: hint, note: note, symbol: symbol, tint: tint)
         }
         .toggleStyle(.switch)
         .controlSize(.small)
